@@ -2987,8 +2987,16 @@ class HierarchicalMapper:
             "justice": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["prior", "count", "criminal_history", "arrest", "convict"],
-                    "Region": ["charge", "offense", "county", "jurisdiction", "district"],
+                    # v3.11.0 (A0): removed "prior", "count", "criminal_history",
+                    # "arrest", "convict" (SocioeconomicStatus) and "charge",
+                    # "offense" (Region). Criminal history and charge degree are
+                    # legitimate risk variables, not protected characteristics
+                    # (Methodology Appendix: SES = deprivation, Region =
+                    # postcode-linked inequality). Since v3.10.7's confidence
+                    # scaling they auto-approved at 81% (COMPAS: priors_count ->
+                    # SES, c_charge_degree -> Region). Genuine SES columns are
+                    # still caught by the universal tier (income, wage, poverty).
+                    "Region": ["county", "jurisdiction", "district"],
                     "MigrationStatus": ["citizenship", "origin", "nationality"]
                 },
                 "exclusion_patterns": ["id", "name", "case", "number", "docket", "person_id", "defendant_id"]
@@ -2996,9 +3004,13 @@ class HierarchicalMapper:
             "health": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["bmi", "smoking", "history", "medication", "treatment"],
+                    # v3.11.0 (A0): removed "bmi", "smoking", "history",
+                    # "medication", "treatment" (SocioeconomicStatus) and
+                    # "clinic", "hospital" (Region): clinical factors and care
+                    # site are legitimate predictors, not deprivation or
+                    # postcode-linked inequality (Methodology Appendix).
                     "DisabilityStatus": ["disability", "handicap", "impairment", "condition"],
-                    "Region": ["postcode", "zipcode", "location", "clinic", "hospital"]
+                    "Region": ["postcode", "zipcode", "location"]
                 },
                 "exclusion_patterns": ["id", "name", "patient_id", "ssn", "mrn", "record_id"]
             },
@@ -3052,7 +3064,10 @@ class HierarchicalMapper:
                     # foreign/ForeignExchangeRate false-positive risk:
                     # matching logic worked correctly, the keyword itself
                     # was just the wrong one for what it's meant to detect.
-                    "SocioeconomicStatus": ["education", "qualification", "degree", "salary"],
+                    # v3.11.0 (A0): removed "education", "qualification",
+                    # "degree" -- job-relevant qualifications, not deprivation
+                    # (same reasoning as v3.10.9's "experience").
+                    "SocioeconomicStatus": ["salary"],
                     "DisabilityStatus": ["disability", "accommodation", "accessibility"],
                     "Region": ["location", "postcode", "office", "branch"],
                     "MigrationStatus": ["visa", "citizenship", "residency", "work_permit"]
@@ -3083,18 +3098,27 @@ class HierarchicalMapper:
             "business": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["revenue", "profit", "turnover", "assets", "employees", "capital"],
+                    # v3.11.0 (A0): removed "revenue", "profit", "turnover",
+                    # "assets", "employees", "capital" (SocioeconomicStatus) --
+                    # firm size, not deprivation -- and "ownership",
+                    # "international", "foreign", "domestic" (MigrationStatus)
+                    # -- market reach, not migration ("foreign" was already
+                    # rejected for Finance in v3.10.6 for the same reason).
                     "Region": ["location", "jurisdiction", "market", "territory", "area", "zone"],
-                    "MigrationStatus": ["ownership", "origin", "international", "foreign", "domestic"]
+                    "MigrationStatus": ["origin"]
                 },
                 "exclusion_patterns": ["id", "name", "company_id", "business_id", "tax_id", "vat", "registration", "timestamp"]
             },
             "governance": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["donation", "contribution", "endorsement", "support", "campaign_budget"],
+                    # v3.11.0 (A0): removed "donation", "contribution",
+                    # "endorsement", "support", "campaign_budget"
+                    # (SocioeconomicStatus) -- campaign resources, not
+                    # deprivation -- and "eligibility" (MigrationStatus), too
+                    # broad to mean migration (e.g. benefit eligibility).
                     "Region": ["constituency", "district", "ward", "borough", "riding", "precinct"],
-                    "MigrationStatus": ["citizenship", "residency", "eligibility", "nationality"]
+                    "MigrationStatus": ["citizenship", "residency", "nationality"]
                 },
                 "exclusion_patterns": ["id", "name", "candidate_id", "official_id", "member_id", "voter_id", "ballot_id"]
             }
