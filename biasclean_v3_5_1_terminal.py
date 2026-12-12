@@ -3776,7 +3776,8 @@ class BiasCleanEngine:
                     check = self._detect_reversal(
                         df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
                         df_attempt.drop(columns=["_biasclean_row_uid"], errors="ignore"),
-                        column, target
+                        column, target,
+                        min_correctable_size=config.THRESHOLDS["min_samples_per_group"]
                     )
                     attempt_reversal_checks[feature] = check
                     if check and check.get("reversed"):
@@ -3853,7 +3854,8 @@ class BiasCleanEngine:
             drift_check = self._detect_reversal(
                 df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
                 df_optimized.drop(columns=["_biasclean_row_uid"], errors="ignore"),
-                column, target
+                column, target,
+                min_correctable_size=config.THRESHOLDS["min_samples_per_group"]
             )
             # Also compute the feature's OWN before-state gap (by comparing
             # df_before_any against itself) so a magnitude-only drift --
@@ -3862,7 +3864,8 @@ class BiasCleanEngine:
             before_self_check = self._detect_reversal(
                 df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
                 df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
-                column, target
+                column, target,
+                min_correctable_size=config.THRESHOLDS["min_samples_per_group"]
             )
             if drift_check:
                 before_gap = (before_self_check or {}).get("after_gap")
@@ -3946,7 +3949,8 @@ class BiasCleanEngine:
 
     def _detect_reversal(self, df_before: pd.DataFrame, df_after: pd.DataFrame,
                         column: str, target: str, min_group_calc: int = 10,
-                        target_before: Optional[str] = None) -> Optional[Dict]:
+                        target_before: Optional[str] = None,
+                        min_correctable_size: Optional[int] = None) -> Optional[Dict]:
         """Did the SAME group stay disadvantaged (lowest outcome rate)
         before and after mitigation, or did it flip to a different group?
         A magnitude-only disparity check (max rate - min rate) cannot
@@ -3972,13 +3976,34 @@ class BiasCleanEngine:
         diagnostic add-on, not allowed to take down SVM enforcement."""
         target_before = target_before or target
 
+        # v3.11.0: when min_correctable_size is given (rebalancing-stage
+        # checks), only groups large enough to be corrected (size in the
+        # ORIGINAL data >= the floor) can be named "disadvantaged". A group
+        # below the floor is never resampled, so its rate stays frozen while
+        # eligible groups move toward the mean; letting it take over as the
+        # lowest group produced false reversals (Phase 2, North Carolina
+        # age 103, n=10), which the v3.10.5 fuse then answered by reverting
+        # the WHOLE feature. Skipped groups are listed, not hidden.
+        eligible_groups = None
+        frozen_groups = []
+        if min_correctable_size is not None and column in df_before.columns:
+            before_sizes = df_before[column].value_counts(dropna=True)
+            eligible_groups = set(before_sizes[before_sizes >= min_correctable_size].index)
+            frozen_groups = sorted(
+                str(g) for g, n in before_sizes.items()
+                if n < min_correctable_size and n >= min_group_calc
+            )
+
         def disadvantaged(df, col_name):
             if col_name not in df.columns:
                 return None, {}
             rates = {}
             for g, sub in df.groupby(column):
-                if len(sub) >= min_group_calc:
-                    rates[g] = sub[col_name].mean()
+                if len(sub) < min_group_calc:
+                    continue
+                if eligible_groups is not None and g not in eligible_groups:
+                    continue
+                rates[g] = sub[col_name].mean()
             if len(rates) < 2:
                 return None, {}
             return min(rates, key=rates.get), rates
@@ -4004,6 +4029,8 @@ class BiasCleanEngine:
             "disadvantaged_after": str(after),
             "reversed": bool(before != after),
             "after_gap": after_gap,
+            "excluded_below_floor": frozen_groups,
+            "min_correctable_size": min_correctable_size,
         }
 
     def _max_correction_without_crossing(self, positives: float, group_size: float,
