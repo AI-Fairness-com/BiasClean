@@ -2987,8 +2987,11 @@ class HierarchicalMapper:
             "justice": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["prior", "count", "criminal_history", "arrest", "convict"],
-                    "Region": ["charge", "offense", "county", "jurisdiction", "district"],
+                    # v3.11.0 (R1): criminal history and charge or offence type
+                    # are legitimate risk variables, not protected characteristics
+                    # (Methodology Appendix: SES = deprivation; Region =
+                    # postcode-linked inequality). No Justice SES keywords remain.
+                    "Region": ["county", "jurisdiction", "district"],
                     "MigrationStatus": ["citizenship", "origin", "nationality"]
                 },
                 "exclusion_patterns": ["id", "name", "case", "number", "docket", "person_id", "defendant_id"]
