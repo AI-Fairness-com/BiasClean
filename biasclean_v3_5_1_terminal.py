@@ -6133,6 +6133,69 @@ class ReportGenerator:
                 f'{ws["effective_n"]:,.0f} of {ws["rows"]:,} rows.</p>'
             )
 
+        # v3.11.0 (R11): what the correction cost in accuracy, set beside the
+        # fairness gain so that no result is called an improvement on
+        # fairness alone
+        utility = results.get("utility") or {}
+        u_orig, u_corr, u_diff = (utility.get("auc_original"), utility.get("auc_corrected"),
+                                  utility.get("auc_difference"))
+        if u_orig and u_corr and u_diff:
+            utility_cell = (f'<td><div class="metric-value">{u_orig["mean"]:.3f} to {u_corr["mean"]:.3f}</div>'
+                            f'<div class="metric-label">Accuracy of a reference model (AUC, held-out rows): '
+                            f'difference {u_diff["mean"]:+.3f}, 95% interval {u_diff["ci_low"]:+.3f} to '
+                            f'{u_diff["ci_high"]:+.3f}; {utility.get("verdict")}</div></td>')
+        elif u_orig:
+            utility_cell = (f'<td><div class="metric-value">{u_orig["mean"]:.3f}</div>'
+                            f'<div class="metric-label">Accuracy of a reference model (AUC, held-out rows); '
+                            f'corrected model: {utility.get("corrected_status")}</div></td>')
+        else:
+            utility_cell = (f'<td><div class="metric-value">–</div><div class="metric-label">Accuracy cost '
+                            f'not measured: {utility.get("reason") or "no predictors chosen"}</div></td>')
+        utility_html = ""
+        if u_orig:
+            def _auc(a):
+                return f'{a["mean"]:.3f} ({a["ci_low"]:.3f}–{a["ci_high"]:.3f})' if a else "–"
+
+            def _rate(r):
+                return f"{r[0] * 100:.1f}% ({r[1] * 100:.1f}–{r[2] * 100:.1f}%)" if r else "–"
+
+            auc_rows = f"<tr><td>Original</td><td>{_auc(u_orig)}</td></tr>"
+            if u_corr:
+                auc_rows += f"<tr><td>Corrected</td><td>{_auc(u_corr)}</td></tr>"
+            if u_diff:
+                auc_rows += (f'<tr><td>Difference, corrected minus original</td><td>{u_diff["mean"]:+.3f} '
+                             f'({u_diff["ci_low"]:+.3f} to {u_diff["ci_high"]:+.3f}): '
+                             f'{utility.get("verdict")}</td></tr>')
+            group_rows = ""
+            for feature, groups in (utility.get("per_group") or {}).items():
+                for group, r in groups.items():
+                    group_rows += (f"<tr><td>{self._humanize(feature)}</td><td>{group}</td><td>{r['n']:,}</td>"
+                                   f"<td>{_rate(r.get('tpr_original'))}</td><td>{_rate(r.get('tpr_corrected'))}</td>"
+                                   f"<td>{_rate(r.get('fpr_original'))}</td><td>{_rate(r.get('fpr_corrected'))}</td></tr>")
+            group_html = (f"<table><tr><th>Feature</th><th>Group</th><th>Rows</th><th>True-positive rate "
+                          f"before</th><th>after</th><th>False-positive rate before</th><th>after</th></tr>"
+                          f"{group_rows}</table>") if group_rows else ""
+            small_txt = (" With fewer than 5,000 rows these intervals may be too narrow." if
+                         utility.get("small_sample_flag") else "")
+            utility_html = f"""
+                <div class="section" style="page-break-inside: auto;">
+                    <h2>What the correction cost in accuracy</h2>
+                    <p class="muted">A reference model (logistic regression with default settings) was trained on
+                    four fifths of the rows and scored on the remaining fifth, five times over, using only the
+                    predictors chosen for it: {", ".join(utility.get("predictors") or [])}. The corrected model
+                    uses the correction's weights, solved again on each training part; both are scored on the
+                    original, unweighted rows they did not see. AUC is the chance that the model ranks a row with
+                    the outcome above a row without it, ties counting one half (DeLong et al. 1988). The 95%
+                    intervals follow LeDell et al. (2015) and describe these five fitted models, not the method
+                    in general; the difference is paired.{small_txt} Corrected model: {utility.get("corrected_status")}.</p>
+                    <table><tr><th>Model</th><th>AUC (95% interval)</th></tr>{auc_rows}</table>
+                    <p class="muted">Per-group rates of groups with 50 or more rows use one cut-off for everyone,
+                    set so that the model predicts the outcome as often as it occurs in the training part; the
+                    intervals are Wilson intervals (Brown et al. 2001).</p>
+                    {group_html}
+                </div>
+            """
+
         charts_html = ""
         for title, b64 in charts.items():
             if b64:
@@ -6274,6 +6337,7 @@ class ReportGenerator:
             <td><div class="metric-value">{initial_bias:.2f} → {final_bias:.2f}</div><div class="metric-label">Overall bias score (0 = no gap, lower is better; compares results within this dataset only)</div></td>
             <td><div class="metric-value">{improvement:+.0f}%</div><div class="metric-label">Improvement after rebalancing</div></td>
             <td><div class="metric-value">{integrity.get('records_before', 0):,} → {integrity.get('records_after', 0):,}</div><div class="metric-label">Records before → after</div></td>
+            {utility_cell}
         </tr></table>
         {weights_note_html}
         <h3 style="margin-top:24px;">Why this recommendation</h3>
@@ -6288,6 +6352,8 @@ class ReportGenerator:
     {not_corrected_html}
 
     {measures_html}
+
+    {utility_html}
 
     {f'<div class="section">{charts_html}</div>' if charts_html else ''}
 
@@ -6416,6 +6482,18 @@ class ReportGenerator:
         logger.info(f"Initial Bias Score:     {initial_bias:.4f}")
         logger.info(f"Final Bias Score:       {final_bias:.4f}")
         logger.info(f"Overall Improvement:    {improvement:+.1f}%")
+        # v3.11.0 (R11): the accuracy cost, beside the fairness gain
+        utility = results.get("utility") or {}
+        if utility.get("auc_difference"):
+            d = utility["auc_difference"]
+            logger.info(f"Accuracy (AUC):         {utility['auc_original']['mean']:.3f} → "
+                        f"{utility['auc_corrected']['mean']:.3f} (difference {d['mean']:+.3f}, "
+                        f"95% interval {d['ci_low']:+.3f} to {d['ci_high']:+.3f}): {utility.get('verdict')}")
+        elif utility.get("auc_original"):
+            logger.info(f"Accuracy (AUC):         {utility['auc_original']['mean']:.3f}; corrected model: "
+                        f"{utility.get('corrected_status')}")
+        else:
+            logger.info(f"Accuracy (AUC):         not measured -- {utility.get('reason') or 'no predictors chosen'}")
         logger.info(f"Significant Biases:     {diagnostics.get('significant_bias_count', 0)}")
 
         # v2.7: Deployment Decision
@@ -7636,6 +7714,8 @@ class UniversalBiasClean:
             "group_tables": self._build_group_tables(feature_map, target, None, None),
             # v3.11.0 (R7): how each disparity was measured, with its interval
             "disparity_measures": self._build_disparity_measures(feature_map, target, None, False),
+            # v3.11.0 (R11): the original model's accuracy; nothing was corrected
+            "utility": self._build_utility(feature_map, target, None),
             "feature_interactions": {},
             "dataset_info": {
                 "records": len(self.original_df),
@@ -7710,7 +7790,8 @@ class UniversalBiasClean:
     def process_dataset(self, file_path: str = None, df: pd.DataFrame = None,
                        target_column: Optional[str] = None,
                        auto_approve_threshold: float = 0.80,
-                       confirmed_mappings: Optional[List[str]] = None) -> Dict[str, Any]:
+                       confirmed_mappings: Optional[List[str]] = None,
+                       utility_predictors: Any = None) -> Dict[str, Any]:
         """
         Complete pipeline execution with v3.0 audit-first enhancement
 
@@ -7718,6 +7799,14 @@ class UniversalBiasClean:
         columns the user has confirmed as protected attributes. Any other
         domain-tier match is left unmapped and recorded in audit_trail.json
         under "pending_confirmation".
+
+        v3.11.0 (R11, decision F): utility_predictors are the predictors of
+        the reference classifier that measures the correction's cost in
+        accuracy: a list of column names, or a function that is given the
+        eligible columns (_utility_candidates) and returns the list. A listed
+        column that is not eligible is refused with its reason. None or an
+        empty list: the accuracy cost is not measured, and audit_trail.json
+        says why.
 
         Args:
             file_path: Path to CSV file (optional if df provided)
@@ -8056,6 +8145,22 @@ class UniversalBiasClean:
                 column for column, mapping in self.approved_mappings.items()
                 if mapping.get("feature") not in ["__outcome__", "__exclude__", None]
             ]
+
+            # v3.11.0 (R11, decisions F and G): the reference classifier's
+            # predictors. The pipeline lists the eligible columns; the user
+            # chooses. A listed column that is not eligible is refused.
+            self.utility_candidates = _utility_candidates(
+                self.original_df, final_target, self.all_protected_columns)
+            chosen = (utility_predictors(self.utility_candidates)
+                      if callable(utility_predictors) else utility_predictors)
+            if chosen:
+                refused = [c for c in chosen if c not in self.utility_candidates["eligible"]]
+                if refused:
+                    reasons = "; ".join(
+                        f"'{c}': {UTILITY_REASON_TEXT.get(self.utility_candidates['excluded'].get(c), 'not a column of this dataset')}"
+                        for c in refused)
+                    raise ValueError(f"Not eligible as predictors of the reference classifier (R11): {reasons}.")
+            self.utility_predictors = list(dict.fromkeys(chosen)) if chosen else []
 
             self.engine._feature_map = feature_map
             self.engine._target_column = final_target
@@ -9273,6 +9378,8 @@ class UniversalBiasClean:
         results["disparity_measures"] = self._build_disparity_measures(
             feature_map, target_column, effective_target_column,
             bool(diagnostic_results.get("requires_mitigation")))
+        # v3.11.0 (R11): what the correction cost in accuracy
+        results["utility"] = self._build_utility(feature_map, target_column, diagnostic_results)
         results["feature_interactions"] = self._compute_feature_interactions(diagnostic_results, validation)
 
         return results
@@ -9386,6 +9493,151 @@ class UniversalBiasClean:
                              "corrected": False, "reason": "missing value (not a group)"})
             tables[feature] = rows
         return tables
+
+    def _build_utility(self, feature_map: Dict, target_column: str,
+                       diagnostic_results: Optional[Dict]) -> Dict[str, Any]:
+        """v3.11.0 (R11): what the correction costs in predictive accuracy.
+        The reference classifier is cross-validated on the original rows with
+        a known outcome (_utility_cross_validate): once unweighted and, when
+        the joint correction ran, once with weights solved again on each
+        training fold for the same features and groups (_solve_joint_weights).
+        AUC: the mean of the fold AUCs (LeDell et al. 2015, eq. 2.3); its
+        variance is the sum of the within-fold DeLong variances divided by the
+        number of folds squared, LeDell et al.'s eq. 4.10 with DeLong's n - 1
+        divisors. The paired difference, corrected minus original, uses
+        DeLong's contrast (1, -1) in each fold; the verdict follows its 95%
+        interval. For every group of 50 rows or more of every mapped feature:
+        true- and false-positive rates of the pooled held-out predictions,
+        with Wilson 95% intervals."""
+        folds = int(config.THRESHOLDS["utility_folds"])
+        floor = config.THRESHOLDS["min_samples_per_group"]
+        out = {
+            "measured": False,
+            "reason": None,
+            "predictors": list(getattr(self, "utility_predictors", None) or []),
+            "candidates": getattr(self, "utility_candidates", None),
+            "classifier": ("logistic regression, scikit-learn defaults (L2, C = 1, lbfgs, max_iter = 1000); "
+                           "numeric predictors median-filled and standardised, others one-hot encoded"),
+            "folds": folds,
+            "seed": int(config.THRESHOLDS["utility_seed"]),
+            "threshold_rule": ("per fold, set on the training fold's scores so that the share of positive "
+                               "predictions equals its outcome rate (Kamiran and Calders 2012, assumption A3)"),
+            "corrected_status": None,
+            "verdict": None,
+            "auc_original": None,
+            "auc_corrected": None,
+            "auc_difference": None,
+            "per_group": {},
+            "caveats": [
+                "The intervals describe the five fitted models, not the method in general "
+                "(LeDell et al. 2015; Bates, Hastie and Tibshirani 2024).",
+                "Per-group rates pool the five models' held-out predictions, so their Wilson "
+                "intervals are approximate.",
+            ],
+        }
+        predictors = out["predictors"]
+        if not predictors:
+            out["reason"] = "no predictors chosen for the reference classifier (decision F)"
+            return out
+        df0 = self.original_df
+        columns = list(dict.fromkeys(predictors + [target_column]
+                                     + [c for c in feature_map.values() if c in df0.columns]))
+        rows = df0.loc[df0[target_column].notna(), columns].reset_index(drop=True)
+        class_counts = rows[target_column].astype(int).value_counts()
+        if len(class_counts) < 2 or class_counts.min() < folds:
+            out["reason"] = f"fewer than {folds} rows of one outcome, so {folds} stratified folds cannot be made"
+            return out
+
+        diagnostic_results = diagnostic_results or {}
+        corrected_features = list((getattr(self, "weight_summary", None) or {}).get("corrected_features") or [])
+        solver = None
+        if not diagnostic_results.get("requires_mitigation"):
+            out["corrected_status"] = "not corrected"
+        elif self.rebalance_method != "entropy_balancing":
+            out["corrected_status"] = (f"not measured: the legacy '{self.rebalance_method}' method "
+                                       f"resamples rows instead of weighting them")
+        elif not corrected_features:
+            out["corrected_status"] = "not corrected: every feature was left uncorrected"
+        else:
+            features = {f: c for f, c in self.engine._feature_map.items() if c in rows.columns}
+            groups = {e["feature"]: list(e.get("corrected_groups") or [])
+                      for e in (getattr(self, "rebalance_log", None) or [])
+                      if e.get("feature") in corrected_features}
+
+            def solver(train_positions):
+                train = rows.iloc[train_positions]
+                return self.engine._solve_joint_weights(train, target_column, features, groups,
+                                                        float(train[target_column].mean()))
+
+        cv = _utility_cross_validate(rows, target_column, predictors, solver)
+        y, fold_of, scores = cv["y"], cv["fold_of"], cv["scores"]
+        corrected_ok = solver is not None and cv["corrected_failed"] is None
+
+        def summarise(per_fold):
+            values = np.array([a for a, _ in per_fold], dtype=float)
+            mean = float(values.mean())
+            se = float(np.sqrt(sum(v for _, v in per_fold)) / folds)
+            return {"mean": mean, "se": se, "ci_low": mean - Z_95 * se, "ci_high": mean + Z_95 * se,
+                    "by_fold": [float(a) for a in values]}
+
+        original, corrected, difference = [], [], []
+        for v in range(folds):
+            idx = fold_of == v
+            if corrected_ok:
+                aucs, cov = _delong_auc(y[idx], np.vstack([scores["original"][idx], scores["corrected"][idx]]))
+                original.append((aucs[0], cov[0, 0]))
+                corrected.append((aucs[1], cov[1, 1]))
+                difference.append((aucs[1] - aucs[0], cov[0, 0] + cov[1, 1] - 2.0 * cov[0, 1]))
+            else:
+                aucs, cov = _delong_auc(y[idx], scores["original"][idx])
+                original.append((aucs[0], cov[0, 0]))
+        out["auc_original"] = summarise(original)
+        if corrected_ok:
+            out["auc_corrected"] = summarise(corrected)
+            out["auc_difference"] = summarise(difference)
+            d = out["auc_difference"]
+            out["verdict"] = ("measurable accuracy cost" if d["ci_high"] < 0 else
+                              "measurable accuracy gain" if d["ci_low"] > 0 else
+                              "no measurable accuracy cost")
+            out["corrected_status"] = "measured"
+        elif solver is not None:
+            out["corrected_status"] = (f"not measured: no weights meet the R4 rules on training fold "
+                                       f"{cv['corrected_failed']}")
+
+        models = ["original"] + (["corrected"] if corrected_ok else [])
+        for feature, column in feature_map.items():
+            if column not in rows.columns:
+                continue
+            g = rows[column]
+            counts = g.value_counts(dropna=True)
+            table = {}
+            for group in sorted(counts.index, key=str):
+                n = int(counts[group])
+                if n < floor:
+                    continue
+                member = (g == group).to_numpy()
+                pos, neg = member & (y == 1), member & (y == 0)
+                entry = {"n": n, "n_positive": int(pos.sum()), "n_negative": int(neg.sum())}
+                for model in models:
+                    flagged = cv["positive"][model]
+                    entry["tpr_" + model] = _wilson_interval(int((flagged & pos).sum()), int(pos.sum()))
+                    entry["fpr_" + model] = _wilson_interval(int((flagged & neg).sum()), int(neg.sum()))
+                table[str(group)] = entry
+            if table:
+                out["per_group"][feature] = table
+
+        out["measured"] = True
+        out["rows_used"] = int(len(rows))
+        out["numeric_predictors"] = cv["numeric"]
+        out["categorical_predictors"] = cv["categorical"]
+        out["fold_detail"] = cv["folds"]
+        out["convergence_warnings"] = cv["convergence_warnings"]
+        out["small_sample_flag"] = bool(len(rows) < config.THRESHOLDS["utility_small_n"])
+        if out["small_sample_flag"]:
+            out["caveats"].append(
+                f"Fewer than {config.THRESHOLDS['utility_small_n']:,} rows: the AUC intervals may be too "
+                f"narrow (LeDell et al. 2015, Table 1).")
+        return out
 
     def _compute_group_rates(self, df: pd.DataFrame, feature_map: Dict, target_column: str) -> Dict:
         """Outcome rate per group for each mapped protected feature."""
@@ -9622,6 +9874,8 @@ class UniversalBiasClean:
             # v3.11.0 (R4): the correction is the sample_weight column of
             # corrected_dataset.csv; this summarises it (None: no weights)
             "weights": self.results.get("weight_summary"),
+            # v3.11.0 (R11): what the correction cost in accuracy
+            "utility": self.results.get("utility"),
             "deployment_decision": self.results.get("deployment_info", {}).get("deployment_decision"),
             "features": features_merged,
             "feature_interactions": self.results.get("feature_interactions", {}),
@@ -10533,6 +10787,37 @@ def confirm_domain_tier_matches(df, domain, target_column):
     return confirmed
 
 
+def choose_utility_predictors(candidates):
+    """v3.11.0 (R11, decision F): show the columns eligible as predictors of
+    the reference classifier and let the user choose them by number.
+    Returns the chosen columns; an empty list skips the accuracy check."""
+    eligible = candidates.get("eligible") or []
+    warned = candidates.get("warnings") or {}
+    print(f"\n{'='*80}")
+    print("CHOOSE PREDICTORS FOR THE ACCURACY CHECK")
+    print(f"{'='*80}")
+    print("BiasClean measures what the correction costs in accuracy with a reference")
+    print("model. Choose only columns known BEFORE the outcome: a column recorded")
+    print("after it makes the accuracy look better than it is.")
+    for i, column in enumerate(eligible, 1):
+        note = "   <- predicts the outcome almost perfectly: possible leakage" if column in warned else ""
+        print(f"  {i:3}. {column}{note}")
+    excluded = candidates.get("excluded") or {}
+    if excluded:
+        print("  Not offered:")
+        for column, reason in excluded.items():
+            print(f"       {column} ({UTILITY_REASON_TEXT.get(reason, reason)})")
+    answer = input("Numbers separated by commas (Enter to skip the accuracy check): ").strip()
+    chosen = []
+    for part in answer.split(","):
+        part = part.strip()
+        if part.isdigit() and 1 <= int(part) <= len(eligible):
+            chosen.append(eligible[int(part) - 1])
+        elif part:
+            print(f"  Ignored '{part}': not a number from the list.")
+    return chosen
+
+
 def run_interactive_pipeline():
     """Interactive interface for Colab users with v3.0 enhancements"""
     try:
@@ -10791,7 +11076,8 @@ def run_interactive_pipeline():
         df=df,
         target_column=target_column,
         auto_approve_threshold=threshold,
-        confirmed_mappings=confirmed_mappings
+        confirmed_mappings=confirmed_mappings,
+        utility_predictors=choose_utility_predictors
     )
 
     return results
