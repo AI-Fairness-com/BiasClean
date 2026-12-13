@@ -298,6 +298,7 @@ def run_batch(args):
             "target": d["target"],
             "threshold": d["threshold"],
             "svm": d["svm"],
+            "confirm": d.get("confirm", []),
             "mode": mode,
         }
         job_path = os.path.join(run_dir, "job.json")
