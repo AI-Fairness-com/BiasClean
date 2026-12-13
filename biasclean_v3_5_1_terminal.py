@@ -6886,129 +6886,43 @@ class UniversalBiasClean:
         return self.results
 
     @staticmethod
-    def _select_best_column_per_feature(approved_mappings: Dict[str, Any]) -> Dict[str, str]:
-        """
-        v3.6.7: When multiple raw columns are all approved-mapped to the
-        SAME protected feature (e.g. COMPAS's 'age'/'dob'/'age_cat' all
-        -> Age; Communities & Crime's 'state'/'county' both -> Region;
-        OK City's 'subject_race'/'raw_dfnd_race' both -> Ethnicity),
-        exactly one column has to be picked to actually drive the bias
-        analysis. Previously this was a plain dict-overwrite loop
-        (`feature_map[feature] = column` for each approved mapping in
-        iteration order), so whichever column happened to be approved
-        LAST silently won -- completely ignoring both mapping confidence
-        AND the validation statistics already computed for every
-        candidate. This is the "residual limitation...not fixed here"
-        flagged in the 3.6.2->3.6.3 changelog (for the outcome tier) and
-        the "latent risk worth a future cardinality guard" flagged in
-        the 3.6.5->3.6.6 changelog (for protected features) -- both
-        pointed at this exact gap.
-
-        Confirmed on real data this previously picked the WRONG column
-        twice: Communities & Crime's Region landed on 'county' (108
-        groups, min_group_size=1, p=0.13 -- not significant; UCI's own
-        documentation flags 'county' as sparse/non-predictive) instead
-        of 'state' (46 groups, p=1.2e-72 -- extremely significant), and
-        OK City's Ethnicity landed on 'raw_dfnd_race' (85% confidence)
-        over 'subject_race' (92.5% confidence) purely because of column
-        order, already disclosed in the 3.6.5->3.6.6 changelog as an
-        expected-but-undesirable consequence of this same gap. COMPAS's
-        Age happened to land on 'age_cat' (the right choice) only by
-        equally-accidental file-order luck, not because anything
-        preferred it.
-
-        Fix: rank each candidate by (no small-group-size warning first,
-        then higher mapping confidence), and only keep the new column if
-        it is STRICTLY better than whichever is already selected -- so a
-        genuine tie (identical warning-status AND identical confidence,
-        e.g. nothing left to distinguish two candidates on) still falls
-        back to whichever was encountered first, deterministically,
-        instead of an arbitrary last-wins overwrite. This directly
-        reuses validation statistics (min_group_size / warnings) that
-        were already computed during PHASE 3 for every candidate and
-        were previously discarded at this step without ever being
-        looked at.
-
-        Verified against both real cases above: this produces 'age_cat'
-        for COMPAS Age (only candidate with no small-group warning) and
-        'state' for Communities & Crime Region (both candidates carry
-        the same small-group warning at identical 95% confidence, so
-        'state' wins as the first-encountered column in file order --
-        matching the real UCI column order, state before county). See
-        test_regression.py::test_feature_map_prefers_valid_groups_over_
-        file_order for a synthetic, deterministic reproduction of both
-        shapes (a clean-vs-degenerate-grouping tie, and a genuine
-        equal-quality tie) that doesn't depend on which real dataset
-        happens to be on disk.
-
-        Known residual limitation, not fixed here: if two candidates
-        have identical warning-status AND identical p-value AND
-        identical confidence (a true coin-flip tie), the choice still
-        falls back to file order. This is now a deliberate, documented
-        last resort rather than the only mechanism, but it isn't
-        eliminated -- flag any such case encountered during the Phase 2
-        validation the same way the 3.6.3 changelog flagged NIJ's four
-        same-pattern Recidivism_* columns, rather than treating it as
-        silently resolved.
-
-        v3.10.4 UPDATE: p-value inserted as the tiebreaker between the
-        warning-status gate and confidence (see the ranking tuple's own
-        comment below for the real-data case -- German Credit's
-        SocioeconomicStatus -- that motivated this). This also happens
-        to resolve the Communities & Crime Region case documented above
-        on its merits (state's p=1.2e-72 vs county's p=0.13) rather than
-        by the file-order accident this docstring previously described
-        as the deciding factor -- the outcome is unchanged (state still
-        wins) but for the right reason now, not a coincidence of column
-        order.
-        """
-        feature_map: Dict[str, str] = {}
-        feature_quality: Dict[str, Any] = {}
+    def _rank_column_candidates(approved_mappings: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
+        """v3.11.0 (R2): when several approved columns map to one feature,
+        rank them by data quality only -- never by their association with
+        the outcome (which would choose the column showing the most bias):
+          1. no small-group warning first;
+          2. then fewer groups below the 50-row floor;
+          3. then higher mapping confidence;
+          4. then file order (Python's sort is stable).
+        Returns {feature: [candidate, ...]} best first; each candidate
+        records the quantities used, so the choice can be reported."""
+        ranked: Dict[str, List[Dict[str, Any]]] = {}
         for column, mapping in approved_mappings.items():
             feature = mapping.get("feature")
-            if not feature or feature in ("__outcome__", "__exclude__", None):
+            if not feature or feature in ("__outcome__", "__exclude__"):
                 continue
             validation = mapping.get("validation", {}) or {}
-            warnings = validation.get("warnings", []) or []
-            has_small_group_warning = any("Small group size" in w for w in warnings)
-            confidence = mapping.get("confidence", 0)
-            # v3.10.4: p-value inserted as the primary tiebreaker, ahead
-            # of raw mapping confidence. Root cause found on German
-            # Credit (Finance): confidence only measures how sure the
-            # keyword-matcher is that a column NAMES the right feature
-            # (Tier 1/universal patterns score 85-98%, Tier 2/domain
-            # patterns cap at a flat 75%) -- it says nothing about
-            # whether that column's DATA actually shows a real
-            # disparity. With 6 columns all correctly identified as
-            # SocioeconomicStatus, confidence-first selection picked
-            # InstallmentRatePctOfDisposableIncome (95%, p=0.140 -- the
-            # WEAKEST evidence of the six) over Property (75%,
-            # p=0.0000286), Housing (75%, p=0.000112), and
-            # PresentEmploymentSince (75%, p=0.00105) -- all three
-            # 100-5000x more statistically compelling, all three lost
-            # purely because their pattern match happened to sit in the
-            # lower-confidence domain tier. Once a column already passed
-            # the small-group-size gate (i.e. its statistics are
-            # considered reliable enough to trust at all), which column
-            # actually shows the stronger real disparity should decide
-            # -- not which one merely sounds more certainly named.
-            # Missing/failed statistical tests (no p_value recorded)
-            # rank as if p=1.0 -- no evidence, not an advantage.
-            p_value = (validation.get("statistics", {}) or {}).get("p_value")
-            if p_value is None:
-                p_value = 1.0
-            # Sorts ascending: no-warning (False) beats has-warning (True)
-            # first; within the same warning-status, lower p-value
-            # (stronger evidence) wins; within an exact p-value tie,
-            # higher confidence (stored negated) wins. Equal tuples never
-            # satisfy strict '<', so the first-encountered column is kept
-            # on a true coin-flip tie -- same documented last-resort
-            # fallback as before, just harder to reach now.
-            candidate_quality = (has_small_group_warning, p_value, -confidence)
-            if feature not in feature_quality or candidate_quality < feature_quality[feature]:
-                feature_map[feature] = column
-                feature_quality[feature] = candidate_quality
-        return feature_map
+            stats = validation.get("statistics", {}) or {}
+            ranked.setdefault(feature, []).append({
+                "column": column,
+                "small_group_warning": any("Small group size" in w
+                                           for w in (validation.get("warnings") or [])),
+                "n_groups_below_floor": int(stats.get("n_groups_below_floor") or 0),
+                "confidence": float(mapping.get("confidence", 0) or 0),
+            })
+        for feature, cands in ranked.items():
+            cands.sort(key=lambda c: (c["small_group_warning"],
+                                      c["n_groups_below_floor"],
+                                      -c["confidence"]))
+        return ranked
+
+    @staticmethod
+    def _select_best_column_per_feature(approved_mappings: Dict[str, Any]) -> Dict[str, str]:
+        """One column per feature: the first of _rank_column_candidates.
+        v3.11.0 (R2) replaces the v3.10.4 rule, which used the lowest
+        p-value -- selection on the outcome (defect D2)."""
+        return {feature: cands[0]["column"] for feature, cands in
+                UniversalBiasClean._rank_column_candidates(approved_mappings).items()}
 
     def process_dataset(self, file_path: str = None, df: pd.DataFrame = None,
                        target_column: Optional[str] = None,
