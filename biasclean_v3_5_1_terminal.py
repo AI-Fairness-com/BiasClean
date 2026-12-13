@@ -3108,9 +3108,11 @@ class HierarchicalMapper:
             "governance": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["donation", "contribution", "endorsement", "support", "campaign_budget"],
+                    # v3.11.0 (R1): campaign resources (donation, contribution,
+                    # endorsement, support, campaign_budget) and "eligibility"
+                    # (too broad to mean migration) removed.
                     "Region": ["constituency", "district", "ward", "borough", "riding", "precinct"],
-                    "MigrationStatus": ["citizenship", "residency", "eligibility", "nationality"]
+                    "MigrationStatus": ["citizenship", "residency", "nationality"]
                 },
                 "exclusion_patterns": ["id", "name", "candidate_id", "official_id", "member_id", "voter_id", "ballot_id"]
             }
