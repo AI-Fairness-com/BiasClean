@@ -9888,6 +9888,9 @@ def run_interactive_pipeline():
 
     domain_key = domain_map.get(domain_choice, "justice")
 
+    # v3.11.0 (R1, decision B)
+    confirmed_mappings = confirm_domain_tier_matches(df, domain_key, target_column)
+
     # v3.0 Mode selection
     print("\nBiasClean v3.0 Mode:")
     print("  1. Audit-First (Recommended) - Validate before mitigating")
