@@ -214,6 +214,8 @@ def summarise_run(run_dir):
         "rebalance_gate_accepted": gate.get("accepted", ""),
         "fuse_excluded": "; ".join(e.get("feature", "") for e in gate.get("excluded_features") or []),
         "small_groups_excluded": "; ".join(small),
+        "pending_confirmation": "; ".join(
+            p.get("column", "") for p in a.get("pending_confirmation") or []),
     })
     return row
 
@@ -222,8 +224,8 @@ SUMMARY_FIELDS = ["dataset", "mode", "status", "seconds", "pipeline_version",
                   "traffic_light", "features", "significant", "initial_score",
                   "final_score", "mitigated", "records_before", "records_after",
                   "rebalance_gate_accepted", "fuse_excluded",
-                  "small_groups_excluded", "corrected_csv_sha256", "error"]
-
+                  "small_groups_excluded", "pending_confirmation",
+                  "corrected_csv_sha256", "error"]
 
 # ---------------------------------------------------------------------------
 # Batch
