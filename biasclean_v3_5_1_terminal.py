@@ -2613,6 +2613,219 @@ def _disparity_ci(df: pd.DataFrame, column: str, target_column: str,
 
 
 # ============================================================================
+# v3.11.0 (R11): UTILITY ALONGSIDE FAIRNESS
+# ============================================================================
+# Every run measures what the correction costs in predictive accuracy, with a
+# fixed reference classifier scored on held-out ORIGINAL rows. Sources:
+#   DeLong, DeLong and Clarke-Pearson (1988), Biometrics 44:837-845: AUC with
+#     a tied score counted one half; covariance of AUCs on the same rows.
+#   LeDell, Petersen and van der Laan (2015), Electron. J. Statist.
+#     9:1583-1607: cross-validated AUC (mean of the fold AUCs) and its interval.
+#   Kamiran and Calders (2012), Knowl. Inf. Syst. 33:1-33: the correction is
+#     applied to the training folds only; assumption A3 sets the threshold.
+#   Hardt, Price and Srebro (2016), NIPS: per-group true- and false-positive
+#     rates of one thresholded score.
+#   Brown, Cai and DasGupta (2001), Statist. Sci. 16:101-133: Wilson interval.
+#   Kaufman, Rosset and Perlich (2011), KDD: leakage is a domain judgement, so
+#     the user chooses the predictors from the eligible columns (decision F).
+UTILITY_ID_PATTERN = r'(^id$|_id$|^index$)'  # the identifier pattern of _rank_by_boundary_distance
+UTILITY_INTERNAL_COLUMNS = (WEIGHT_COLUMN, "biasclean_target", "svm_fair_target")
+UTILITY_REASON_TEXT = {
+    "target": "the outcome column",
+    "pipeline_column": "a column BiasClean adds",
+    "protected": "mapped to a protected feature (decision G)",
+    "identifier": "an identifier",
+    "missing": "more than 30% missing",
+    "constant": "fewer than two distinct values",
+    "high_cardinality": "too many categories (fewer than 25 rows each on average)",
+}
+Z_95 = 1.959963984540054
+
+
+def _utility_candidates(df: pd.DataFrame, target_column: str,
+                        protected_columns: Optional[List[str]] = None) -> Dict[str, Any]:
+    """v3.11.0 (R11, decisions F and G): the columns a user may choose as
+    predictors of the reference classifier. Data quality only, never the
+    column's association with the outcome. A column is left off at the first
+    check it fails, in this order: the target; a pipeline column; a protected
+    column (any column approved-mapped to a protected feature); an identifier
+    (its name matches UTILITY_ID_PATTERN, or a whole-number or text column with
+    a different value on every row: decimal measurements are often unique and
+    stay eligible); more than max_missing_rate missing; fewer than two
+    distinct values; a text or category column whose categories average under
+    25 rows (the v3.7.1 cardinality guard). An eligible column that predicts
+    the outcome almost perfectly (the v3.6.0 leakage check: 2-20 distinct
+    values, observed on half the rows or more, per-value majority class at
+    98% purity or more) stays eligible with a "possible_leakage" warning: only
+    a person can judge leakage (Kaufman et al. 2011, section 5).
+    Returns {"eligible": [...] in file order, "excluded": {column: reason},
+    "warnings": {column: "possible_leakage"}}."""
+    protected = set(protected_columns or [])
+    n_rows = len(df)
+    max_missing = config.THRESHOLDS["max_missing_rate"]
+    max_categories = n_rows / (config.THRESHOLDS["min_samples_per_group"] / 2.0)
+    y = df[target_column] if target_column in df.columns else None
+    eligible, excluded, warned = [], {}, {}
+    for column in df.columns:
+        s = df[column]
+        n_unique = s.nunique(dropna=True)
+        if column == target_column:
+            reason = "target"
+        elif column in UTILITY_INTERNAL_COLUMNS:
+            reason = "pipeline_column"
+        elif column in protected:
+            reason = "protected"
+        elif (re.search(UTILITY_ID_PATTERN, str(column), re.IGNORECASE)
+              or (n_rows > 0 and n_unique == n_rows and not pd.api.types.is_float_dtype(s))):
+            reason = "identifier"
+        elif n_rows > 0 and s.isna().mean() > max_missing:
+            reason = "missing"
+        elif n_unique < 2:
+            reason = "constant"
+        elif not pd.api.types.is_numeric_dtype(s) and n_unique > max_categories:
+            reason = "high_cardinality"
+        else:
+            reason = None
+        if reason:
+            excluded[column] = reason
+            continue
+        eligible.append(column)
+        if y is not None and 2 <= n_unique <= 20:
+            try:
+                crosstab = pd.crosstab(s.astype(str), y)
+            except Exception:
+                continue
+            total = crosstab.values.sum()
+            if total and total >= 0.5 * len(y) and crosstab.max(axis=1).sum() / total >= 0.98:
+                warned[column] = "possible_leakage"
+    return {"eligible": eligible, "excluded": excluded, "warnings": warned}
+
+
+def _delong_auc(y, scores) -> Tuple[np.ndarray, np.ndarray]:
+    """v3.11.0 (R11): the AUCs of k scorers on the same rows and their k x k
+    covariance (DeLong, DeLong and Clarke-Pearson 1988, eqs. 3-4, with Sen's
+    structural components). A tied score counts one half. The components
+    come from sorting, not from the m x n pairs:
+      V10(X_i) = (#{Y < X_i} + #{Y = X_i} / 2) / n   (positives X, m of them)
+      V01(Y_j) = (#{X > Y_j} + #{X = Y_j} / 2) / m   (negatives Y, n of them)
+    AUC = mean of V10; S10, S01 = sample covariances of V10 and V01 (divisors
+    m - 1 and n - 1); covariance = S10 / m + S01 / n. NaN when either class has
+    fewer than 2 rows. scores: one row of scores per scorer (or a 1-D array)."""
+    y = np.asarray(y).astype(int).ravel()
+    S = np.atleast_2d(np.asarray(scores, dtype=float))
+    k = S.shape[0]
+    pos, neg = S[:, y == 1], S[:, y == 0]
+    m, n = pos.shape[1], neg.shape[1]
+    if m < 2 or n < 2:
+        return np.full(k, np.nan), np.full((k, k), np.nan)
+    V10, V01 = np.empty((k, m)), np.empty((k, n))
+    for r in range(k):
+        neg_sorted, pos_sorted = np.sort(neg[r]), np.sort(pos[r])
+        below = np.searchsorted(neg_sorted, pos[r], side="left")
+        upto = np.searchsorted(neg_sorted, pos[r], side="right")
+        V10[r] = (below + 0.5 * (upto - below)) / n
+        lo = np.searchsorted(pos_sorted, neg[r], side="left")
+        hi = np.searchsorted(pos_sorted, neg[r], side="right")
+        V01[r] = ((m - hi) + 0.5 * (hi - lo)) / m
+    cov = (np.atleast_2d(np.cov(V10, ddof=1)) / m
+           + np.atleast_2d(np.cov(V01, ddof=1)) / n)
+    return V10.mean(axis=1), cov
+
+
+def _wilson_interval(k: int, n: int) -> Optional[List[float]]:
+    """v3.11.0 (R11): [rate, low, high], the 95% Wilson score interval of k
+    successes in n (Brown, Cai and DasGupta 2001, eq. 4). None when n = 0."""
+    if n <= 0:
+        return None
+    p = k / n
+    denom = n + Z_95 ** 2
+    centre = (k + Z_95 ** 2 / 2.0) / denom
+    half = Z_95 * np.sqrt(n) / denom * np.sqrt(p * (1.0 - p) + Z_95 ** 2 / (4.0 * n))
+    return [float(p), float(max(0.0, centre - half)), float(min(1.0, centre + half))]
+
+
+def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[str],
+                            weight_solver=None) -> Dict[str, Any]:
+    """v3.11.0 (R11): stratified k-fold cross-validation of the reference
+    classifier: logistic regression with scikit-learn's defaults (L2, C = 1,
+    lbfgs, max_iter = 1000); numeric predictors median-filled and
+    standardised, the others one-hot encoded with blank as its own category;
+    every step fitted on the training fold only. "original" is trained
+    unweighted; "corrected" (when weight_solver is given) with the weights
+    weight_solver(training positions) solves on that training fold alone
+    (Kamiran and Calders 2012: correction is applied to training folds only).
+    Both are scored on the same held-out rows, unweighted. Each model's
+    threshold in a fold is set on its training-fold scores so that the share
+    of positive predictions equals the training fold's outcome rate
+    (Kamiran and Calders, assumption A3); a row is predicted positive when
+    its score is above it (Hardt, Price and Srebro 2016). If a training fold's
+    weights do not meet the R4 rules, the corrected model stops there and
+    corrected_failed names the fold."""
+    import warnings as _warnings
+    from sklearn.model_selection import StratifiedKFold
+    from sklearn.compose import ColumnTransformer
+    from sklearn.pipeline import make_pipeline
+    from sklearn.impute import SimpleImputer
+    from sklearn.preprocessing import OneHotEncoder, StandardScaler
+    from sklearn.exceptions import ConvergenceWarning
+
+    y = rows[target].to_numpy(dtype=int)
+    X = rows[predictors].copy()
+    numeric = [c for c in predictors if pd.api.types.is_numeric_dtype(X[c])]
+    categorical = [c for c in predictors if c not in numeric]
+    for c in numeric:
+        X[c] = X[c].astype(float)
+    for c in categorical:
+        X[c] = X[c].astype(object).where(X[c].notna(), "__missing__").astype(str)
+    splitter = StratifiedKFold(n_splits=int(config.THRESHOLDS["utility_folds"]), shuffle=True,
+                               random_state=int(config.THRESHOLDS["utility_seed"]))
+    models = ["original"] + (["corrected"] if weight_solver is not None else [])
+    scores = {m: np.full(len(y), np.nan) for m in models}
+    positive = {m: np.zeros(len(y), dtype=bool) for m in models}
+    fold_of = np.full(len(y), -1, dtype=int)
+    folds, convergence_warnings, corrected_failed = [], 0, None
+    for v, (train, test) in enumerate(splitter.split(np.zeros(len(y)), y)):
+        fold_of[test] = v
+        entry = {"fold": v + 1, "rows_train": int(len(train)), "rows_test": int(len(test))}
+        for model in models:
+            weights = None
+            if model == "corrected":
+                if corrected_failed is not None:
+                    continue
+                sol = weight_solver(train)
+                w = np.asarray(sol["weights"], dtype=float)
+                entry["weights"] = {"converged": bool(sol["converged"]),
+                                    "solver_residual": float(sol["residual"]),
+                                    "min": float(w.min()), "max": float(w.max()),
+                                    "effective_n": float(w.sum() ** 2 / (w ** 2).sum())}
+                if not sol["converged"]:
+                    corrected_failed = v + 1
+                    continue
+                weights = w
+            clf = make_pipeline(
+                ColumnTransformer([
+                    ("numeric", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
+                    ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
+                ]),
+                LogisticRegression(max_iter=1000))
+            with _warnings.catch_warnings(record=True) as caught:
+                _warnings.simplefilter("always", ConvergenceWarning)
+                clf.fit(X.iloc[train], y[train], logisticregression__sample_weight=weights)
+            convergence_warnings += sum(1 for c in caught if issubclass(c.category, ConvergenceWarning))
+            train_scores = clf.predict_proba(X.iloc[train])[:, 1]
+            threshold = float(np.quantile(train_scores, 1.0 - y[train].mean()))
+            test_scores = clf.predict_proba(X.iloc[test])[:, 1]
+            scores[model][test] = test_scores
+            positive[model][test] = test_scores > threshold
+            entry["threshold_" + model] = threshold
+        folds.append(entry)
+    return {"y": y, "fold_of": fold_of, "scores": scores, "positive": positive,
+            "folds": folds, "numeric": numeric, "categorical": categorical,
+            "convergence_warnings": int(convergence_warnings),
+            "corrected_failed": corrected_failed}
+
+
+# ============================================================================
 # JSON SERIALIZATION HELPER
 # ============================================================================
 
@@ -2693,6 +2906,12 @@ class BiasCleanConfig:
         "bootstrap_reps": 1000,
         "bootstrap_seed": 0,
         "small_group_share": 0.5,
+        # v3.11.0 (R11): the reference classifier's cross-validation, and the
+        # size under which its AUC interval may be too narrow (LeDell et al.
+        # 2015, Table 1: coverage 0.88-0.93 at 500-1,000 rows)
+        "utility_folds": 5,
+        "utility_seed": 0,
+        "utility_small_n": 5000,
     }
 
     SVM_DEFAULT = False  # matches v2.7 line 2520: test_rebalancing_only = True
