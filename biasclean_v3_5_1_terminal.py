@@ -3840,6 +3840,9 @@ class BiasCleanEngine:
         self.domain_weights = domain_weights
         self._feature_map = {}
         self._target_column = None
+        # v3.11.0 (R7): the overall rate of the original data, set once per
+        # run before the first score; every disparity is measured around it
+        self._reference_rate = None
         # v3.2.0: per-run bookkeeping for Preferential Sampling + the
         # group-size floor, reset at the start of every transform_industry()
         # call. Read by UniversalBiasClean after rebalancing to populate
