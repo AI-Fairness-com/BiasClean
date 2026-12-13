@@ -7321,8 +7321,10 @@ class UniversalBiasClean:
 
             self.approved_mappings = self.ui.auto_approve_high_confidence(
                 validated_proposals, threshold=auto_approve_threshold,
-                total_records=len(self.original_df)
+                total_records=len(self.original_df),
+                confirmed_columns=confirmed_mappings,
             )
+            self.pending_confirmation = list(getattr(self.ui, "pending_confirmation", []))
 
             if not self.approved_mappings:
                 raise ValueError("No mappings approved. Lower threshold or check data quality.")
