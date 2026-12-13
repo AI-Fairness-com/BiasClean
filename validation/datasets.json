@@ -11,7 +11,7 @@
     {"id": "diabetes",     "domain": "health",     "file": "Health_Real Datasets/diabetes_race_cut.csv",                   "target": "readmitted_30d",           "threshold": 0.80, "svm": false},
     {"id": "heart",        "domain": "health",     "file": "Health_Real Datasets/heart_disease_binary.csv",                "target": "heart_disease",            "threshold": 0.80, "svm": false},
     {"id": "barpass",      "domain": "education",  "file": "Education_Real Datasets/bar_pass_prediction.csv",              "target": "pass_bar",                 "threshold": 0.80, "svm": false},
-    {"id": "studentinfo",  "domain": "education",  "file": "Education_Real Datasets/studentInfo_binary.csv",               "target": "completed",                "threshold": 0.80, "svm": false},
+    {"id": "studentinfo",  "domain": "education",  "file": "Education_Real Datasets/studentInfo_binary.csv",               "target": "completed",                "threshold": 0.80, "svm": false, "confirm": ["imd_band"]},
     {"id": "bank",         "domain": "business",   "file": "Business_Real Datasets/bank-full.csv",                         "target": "y",                        "threshold": 0.80, "svm": false},
     {"id": "acs",          "domain": "governance", "file": "Governance_Real Datasets/acs_public_coverage_wa_2018_renamed.csv", "target": "PUBCOV",               "threshold": 0.80, "svm": false}
   ]
