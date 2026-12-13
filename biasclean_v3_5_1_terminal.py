@@ -3477,8 +3477,16 @@ class MappingConfirmationUI:
 
     def auto_approve_high_confidence(self, proposals: Dict,
                                     threshold: float = 0.80,
-                                    total_records: Optional[int] = None) -> Dict:
-        """Auto-approve high-confidence mappings for production"""
+                                    total_records: Optional[int] = None,
+                                    confirmed_columns: Optional[List[str]] = None) -> Dict:
+        """Auto-approve high-confidence mappings for production.
+
+        v3.11.0 (R1, decision B): domain-tier matches are never
+        auto-approved. A domain-tier column is approved only if it is in
+        confirmed_columns; otherwise it is listed in
+        self.pending_confirmation and left unmapped."""
+        confirmed = set(confirmed_columns or [])
+        self.pending_confirmation = []
         logger.info(f"\n{'='*80}")
         logger.info(f"AUTO-APPROVAL MODE (Confidence Threshold: {threshold:.0%})")
         logger.info(f"{'='*80}\n")
