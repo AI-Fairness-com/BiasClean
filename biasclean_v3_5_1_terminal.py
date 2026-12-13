@@ -3556,6 +3556,30 @@ class MappingConfirmationUI:
                 max_supportable_groups and n_groups and n_groups > max_supportable_groups
             )
 
+            # v3.11.0 (R1, decision B): a usable domain-tier match goes to
+            # the user, whatever its confidence.
+            usable = (validation.get("valid", True)
+                      and len(validation.get("errors", [])) == 0
+                      and not excessive_cardinality)
+            if (best.get("tier") == "domain" and usable
+                    and feature not in (None, "__exclude__", "__outcome__")):
+                if column in confirmed:
+                    self.approved_mappings[column] = {
+                        **best, "auto_approved": False, "user_confirmed": True,
+                        "threshold_used": None,
+                    }
+                    logger.info(f"✅ {column:25} → {feature:20} (confirmed by user)")
+                    approved_count += 1
+                else:
+                    self.rejected_mappings.append(column)
+                    self.pending_confirmation.append({
+                        "column": column, "feature": feature,
+                        "tier": "domain", "confidence": confidence,
+                    })
+                    logger.info(f"❓ {column:25} → {feature:20} AWAITING CONFIRMATION (domain-tier match)")
+                    rejected_count += 1
+                continue
+
 
             # Auto-approve criteria
             should_approve = (
