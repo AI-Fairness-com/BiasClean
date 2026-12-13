@@ -470,6 +470,65 @@ class R11_Utility(unittest.TestCase):
             with self.subTest("per-group TPR and FPR reported"):
                 self.assertIn("A", u.get("per_group", {}).get("Ethnicity", {}))
 
+    def test_R11b_auc_and_delong_variance_by_hand(self):
+        """Function-level (approved exception). Positive scores 0.8, 0.6,
+        0.4; negative scores 0.6, 0.3, 0.2. A tied score counts one half
+        (DeLong, DeLong and Clarke-Pearson 1988): AUC = 7.5/9 = 0.8333
+        (7/9 = 0.7778 if ties were dropped). Structural components:
+        V10 = (1, 5/6, 2/3), V01 = (1/2, 1, 1); S10 = 1/36, S01 = 1/12;
+        variance = S10/3 + S01/3 = 1/27. Two identical scorers: the
+        contrast (1, -1) has difference 0 and variance 0."""
+        y = np.array([1, 1, 1, 0, 0, 0])
+        s = np.array([0.8, 0.6, 0.4, 0.6, 0.3, 0.2])
+        aucs, cov = bc._delong_auc(y, s)
+        with self.subTest("AUC with ties counted one half"):
+            self.assertAlmostEqual(float(aucs[0]), 7.5 / 9, places=10)
+        with self.subTest("DeLong variance"):
+            self.assertAlmostEqual(float(cov[0, 0]), 1 / 27.0, places=10)
+        aucs2, cov2 = bc._delong_auc(y, np.vstack([s, s]))
+        L = np.array([1.0, -1.0])
+        with self.subTest("identical scorers: difference 0"):
+            self.assertAlmostEqual(float(L @ aucs2), 0.0, places=12)
+        with self.subTest("identical scorers: variance of the difference 0"):
+            self.assertAlmostEqual(float(L @ cov2 @ L), 0.0, places=12)
+
+    def test_R11c_predictor_candidates(self):
+        """Function-level (approved exception). Eligibility uses data
+        quality only. Left off, with reasons: the target, a pipeline
+        column, a protected column, an ID column, a column 40% blank, a
+        constant column and a near-unique text column. A near-copy of the
+        outcome stays eligible with a possible-leakage warning; a decimal
+        score (a different value on every row) is eligible."""
+        rng = np.random.RandomState(12)
+        n = 1000
+        y = binary_outcome(rng, [0.4] * n)
+        copy = np.where(rng.random_sample(n) < 0.01, 1 - y, y)
+        notes = rng.choice(["a", "b"], n).astype(object)
+        notes[rng.random_sample(n) < 0.40] = None
+        df = pd.DataFrame({
+            "case_id": np.arange(n),
+            "name": ["P%04d" % k for k in rng.randint(0, 5000, n)],
+            "notes": notes,
+            "race": rng.choice(["A", "B"], n),
+            "const": ["x"] * n,
+            "score": rng.normal(0, 1, n),
+            "outcome_copy": copy,
+            "sample_weight": np.ones(n),
+            "is_recid": y,
+        })
+        c = bc._utility_candidates(df, "is_recid", protected_columns=["race"])
+        with self.subTest("eligible columns, in file order"):
+            self.assertEqual(c.get("eligible"), ["score", "outcome_copy"])
+        expected = {"is_recid": "target", "sample_weight": "pipeline_column",
+                    "race": "protected", "case_id": "identifier",
+                    "notes": "missing", "const": "constant",
+                    "name": "high_cardinality"}
+        for column, reason in sorted(expected.items()):
+            with self.subTest("%s left off: %s" % (column, reason)):
+                self.assertEqual((c.get("excluded") or {}).get(column), reason)
+        with self.subTest("near-copy of the outcome flagged, score not"):
+            self.assertEqual(c.get("warnings"), {"outcome_copy": "possible_leakage"})
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
