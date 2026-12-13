@@ -3434,6 +3434,9 @@ class ConstraintValidator:
 
         result["statistics"]["min_group_size"] = min_samples
         result["statistics"]["n_groups"] = n_groups
+        # v3.11.0 (R2): data-quality measure used to choose between columns
+        result["statistics"]["n_groups_below_floor"] = int(
+            (value_counts < self.min_samples_per_group).sum())
 
         if min_samples < self.min_samples_per_group:
             result["warnings"].append(
