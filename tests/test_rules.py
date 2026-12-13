@@ -1,0 +1,371 @@
+# -*- coding: utf-8 -*-
+"""BiasClean v3.11.0 rule tests (behaviour specification, Pathway step 3).
+
+Run from the repo folder, inside the venv:
+    python3 -m unittest tests.test_rules -v
+
+Each test checks one rule of the behaviour specification by running the
+real pipeline end to end and reading audit_trail.json (and, for R8,
+report.pdf). On the baseline (commit 8c92444) every test is EXPECTED TO
+FAIL, for the reason its rule states; that failure is the evidence for the
+defect. After the fix for a rule, its test must pass.
+
+Fields that do not exist in the baseline and that these tests define:
+  features.<F>.groups        one entry per group:
+                             {group, n, rate_initial, rate_final,
+                              class: correctable | measured_only | too_small,
+                              corrected, reason}
+  pending_confirmation       domain-tier mappings listed for the user to
+                             confirm (decision B): [{column, feature,
+                             tier, confidence}]
+  features.<F>.small_group_dominated, .disparity_ci [low, high],
+  .disparity_reference ("overall_rate"), .reference_rate      (R7)
+  utility                    {auc_original, auc_corrected: {mean, ci_low,
+                              ci_high}, per_group, classifier, folds, seed}
+                                                               (R11)
+
+Not yet covered (see the handover note): R5's positive control (a true
+crossing must raise a reversal) and R6 (fuse excludes one feature at a
+time) need a reversal that the redesigned correction should no longer
+produce, so they wait for the R4 prototype (decision A).
+"""
+
+import unittest
+
+import numpy as np
+import pandas as pd
+
+from tests._helpers import (DATA_ROOT, binary_outcome, bc, exact_rate_rows,
+                            os, run_pipeline)
+
+FLOOR = 50          # correctable groups have n >= 50 (R3, decision E)
+MEASURE_MIN = 10    # groups of 10-49 are measured only; under 10 too small
+
+
+def _shuffle(df, seed):
+    return df.sample(frac=1, random_state=seed).reset_index(drop=True)
+
+
+def _groups_df(groups, column, seed):
+    """Rows with an exact outcome rate per group: groups = [(name, n, rate)]."""
+    df = pd.concat([exact_rate_rows(g, n, r) for g, n, r in groups], ignore_index=True)
+    df = df.rename(columns={"g": column, "y": "is_recid"})
+    return df
+
+
+# ---------------------------------------------------------------------------
+# R1  Identification never uses the outcome (D1)
+# ---------------------------------------------------------------------------
+
+class R1_IdentificationNeverUsesOutcome(unittest.TestCase):
+
+    def test_R1a_legitimate_predictor_is_never_mapped(self):
+        """A column named prior_count that predicts the target perfectly is
+        not a protected characteristic and must not be mapped."""
+        rng = np.random.RandomState(1)
+        n = 2000
+        prior = rng.randint(0, 5, n)
+        df = pd.DataFrame({
+            "race": rng.choice(["A", "B", "C"], n),
+            "sex": rng.choice(["M", "F"], n),
+            "prior_count": prior,
+            "is_recid": (prior >= 2).astype(int),
+        })
+        run = run_pipeline(df, "justice", "is_recid")
+        entry = run.mapping_entry("prior_count")
+        self.assertIsNone(
+            entry,
+            "prior_count was mapped to %s at confidence %s (%s): a legitimate "
+            "predictor treated as a protected attribute" % (
+                entry and entry.get("feature"), entry and entry.get("confidence"),
+                entry and entry.get("_status")))
+
+    def _district_run(self, associated, seed):
+        rng = np.random.RandomState(seed)
+        n = 2000
+        d = rng.choice(["d1", "d2", "d3", "d4"], n)
+        rates = ({"d1": .3, "d2": .5, "d3": .5, "d4": .7} if associated
+                 else {"d1": .5, "d2": .5, "d3": .5, "d4": .5})
+        df = pd.DataFrame({
+            "race": rng.choice(["A", "B"], n),
+            "district": d,
+            "is_recid": binary_outcome(rng, [rates[x] for x in d]),
+        })
+        return run_pipeline(df, "justice", "is_recid")
+
+    def test_R1b_confidence_does_not_depend_on_outcome(self):
+        """The same Region column gets the same mapping status and confidence
+        whether or not it is associated with the outcome."""
+        def state(entry):
+            if entry is None:
+                return ("not mapped", None)
+            return (entry.get("_status"), entry.get("confidence"))
+        plain = state(self._district_run(False, 11).mapping_entry("district"))
+        linked = state(self._district_run(True, 11).mapping_entry("district"))
+        self.assertEqual(
+            plain, linked,
+            "district's mapping changed with its association with the outcome: "
+            "unrelated %s, related %s" % (plain, linked))
+
+    def test_R1c_domain_tier_match_needs_confirmation(self):
+        """Decision B: a domain-tier match is listed for the user to confirm,
+        never auto-approved, however strongly it relates to the outcome."""
+        entry = self._district_run(True, 11).mapping_entry("district")
+        self.assertIsNotNone(entry, "district not recorded")
+        self.assertEqual(entry.get("_status"), "pending_confirmation",
+                         "domain-tier match district was %s at confidence %s" % (
+                             entry.get("_status"), entry.get("confidence")))
+
+
+# ---------------------------------------------------------------------------
+# R2  Column choice never uses the outcome (D2)
+# ---------------------------------------------------------------------------
+
+class R2_ColumnChoiceNeverUsesOutcome(unittest.TestCase):
+
+    def test_R2_equal_quality_columns_choose_by_file_order(self):
+        """Two Age columns of equal quality (no small groups, same groups
+        count, same confidence): the first in file order is used, even
+        though the second shows the stronger bias."""
+        rng = np.random.RandomState(2)
+        n = 3000
+        latent = rng.choice([0, 1, 2], n)
+        rate = {0: .35, 1: .5, 2: .65}
+        first = np.array(["young", "mid", "old"])[latent]
+        first = np.where(rng.random_sample(n) < 0.40,
+                         rng.choice(["young", "mid", "old"], n), first)
+        second = np.array(["u30", "30to50", "o50"])[latent]
+        second = np.where(rng.random_sample(n) < 0.10,
+                          rng.choice(["u30", "30to50", "o50"], n), second)
+        df = pd.DataFrame({
+            "race": rng.choice(["A", "B"], n),
+            "age_group": first,    # first in file order, weaker association
+            "age_band": second,    # second, stronger association (lower p)
+            "is_recid": binary_outcome(rng, [rate[l] for l in latent]),
+        })
+        run = run_pipeline(df, "justice", "is_recid")
+        self.assertEqual(run.mapped_column("Age"), "age_group",
+                         "the column with the lower p-value was chosen")
+
+
+# ---------------------------------------------------------------------------
+# R3  Group eligibility (D6, decision E)
+# ---------------------------------------------------------------------------
+
+class R3_GroupEligibility(unittest.TestCase):
+
+    def test_R3_groups_of_9_10_49_50(self):
+        groups = [("G9", 9, 0.0), ("G10", 10, 0.1), ("G49", 49, 0.1),
+                  ("G50", 50, 0.1), ("Big1", 1000, 0.45), ("Big2", 900, 0.60)]
+        df = _groups_df(groups, "race", 3)
+        df["sex"] = np.random.RandomState(3).choice(["M", "F"], len(df))
+        run = run_pipeline(_shuffle(df, 3), "justice", "is_recid")
+        overall = df["is_recid"].mean()
+
+        rates_final = run.feature("Ethnicity").get("group_rates_final") or {}
+        with self.subTest("n = 50 is corrected (floor test is n < 50)"):
+            self.assertGreater(rates_final.get("G50", 0.1), 0.1 + 0.01,
+                               "G50 (n = 50, rate 0.10, overall %.3f) was not "
+                               "corrected" % overall)
+        expected = {"G9": "too_small", "G10": "measured_only",
+                    "G49": "measured_only", "G50": "correctable"}
+        for name, cls in sorted(expected.items()):
+            with self.subTest("%s is classed %s" % (name, cls)):
+                g = run.group("Ethnicity", name)
+                self.assertIsNotNone(g, "%s not listed in features.Ethnicity.groups" % name)
+                self.assertEqual(g.get("class"), cls)
+                self.assertEqual(bool(g.get("corrected")), cls == "correctable")
+
+
+# ---------------------------------------------------------------------------
+# R4  Joint correction (D3, decision A)
+# ---------------------------------------------------------------------------
+
+def _linked_race_age(seed):
+    """Race A low and B high, C at the overall rate (never corrected);
+    Age strongly linked to race and to the outcome, so correcting one
+    feature moves the other."""
+    rng = np.random.RandomState(seed)
+    rows = []
+    spec = {"A": (600, 0.80, 0.30), "B": (600, 0.20, 0.70), "C": (800, 0.50, 0.50)}
+    for g, (n, share_young, rate) in spec.items():
+        young = rng.random_sample(n) < share_young
+        for is_young in (True, False):
+            m = int(young.sum()) if is_young else int((~young).sum())
+            r = rate - 0.15 if is_young else rate + 0.15
+            k = int(round(m * r))
+            age = "young" if is_young else "old"
+            rows += [{"race": g, "age_cat": age, "is_recid": 1}] * k
+            rows += [{"race": g, "age_cat": age, "is_recid": 0}] * (m - k)
+    df = pd.DataFrame(rows)
+    df["sex"] = rng.choice(["M", "F"], len(df))
+    return _shuffle(df, seed)
+
+
+class R4_JointCorrection(unittest.TestCase):
+
+    def test_R4_linked_features_corrected_together(self):
+        df = _linked_race_age(4)
+        run = run_pipeline(df, "justice", "is_recid")
+        overall0 = df["is_recid"].mean()
+        before = df.groupby("race")["is_recid"].mean()
+        final = run.feature("Ethnicity").get("group_rates_final") or {}
+        sizes_before, sizes_after = run.group_sizes("Ethnicity")
+
+        for g in ("A", "B"):
+            with self.subTest("disparate group %s moves toward the overall rate" % g):
+                gap0 = abs(before[g] - overall0)
+                gap1 = abs(final.get(g, before[g]) - overall0)
+                self.assertLess(gap1, gap0 - 0.01,
+                                "group %s not corrected (gap %.3f -> %.3f)" % (g, gap0, gap1))
+            with self.subTest("group %s does not cross the overall rate" % g):
+                self.assertEqual(np.sign(final.get(g, before[g]) - overall0),
+                                 np.sign(before[g] - overall0))
+        with self.subTest("uncorrected group C keeps its rate and size"):
+            self.assertAlmostEqual(final.get("C"), before["C"], delta=0.005)
+            if sizes_after:
+                self.assertLessEqual(abs(sizes_after["C"] - 800), 4)
+        with self.subTest("no feature was reverted by the fuse"):
+            excluded = [e["feature"] for e in
+                        (run.audit.get("rebalance_gate") or {}).get("excluded_features") or []]
+            self.assertEqual(excluded, [])
+
+
+# ---------------------------------------------------------------------------
+# R5  Reversal definition (D4)
+# ---------------------------------------------------------------------------
+
+class R5_ReversalDefinition(unittest.TestCase):
+
+    def _age_run(self, groups, seed):
+        df = _groups_df(groups, "age_cat", seed)
+        df["race"] = np.random.RandomState(seed).choice(["A", "B"], len(df))
+        return df, run_pipeline(_shuffle(df, seed), "justice", "is_recid")
+
+    def _assert_no_reversal(self, run):
+        gate = run.audit.get("rebalance_gate") or {}
+        excluded = [e["feature"] for e in gate.get("excluded_features") or []]
+        check = ((run.audit.get("reversal_checks") or {}).get("Age") or {}).get("after_rebalancing")
+        with self.subTest("Age not reverted by the fuse"):
+            self.assertNotIn("Age", excluded)
+        with self.subTest("Age not reported as reversed"):
+            self.assertFalse(bool(check and check.get("reversed")),
+                             "reported reversal: %s" % check)
+
+    def test_R5a_small_group_left_lowest_is_not_a_reversal(self):
+        """NC age-103 shape: an uncorrectable group (n = 10) is left lowest
+        once the large low group is corrected."""
+        df, run = self._age_run([("X", 500, .2), ("S", 10, .3),
+                                 ("Y", 500, .5), ("Z", 500, .8)], 5)
+        self._assert_no_reversal(run)
+
+    def test_R5b_uncorrected_group_left_lowest_is_not_a_reversal(self):
+        """COMPAS Age 31-42 shape: a large group within the threshold, below
+        the mean, is left lowest once the low group is corrected."""
+        df, run = self._age_run([("X", 500, .2), ("W", 500, .47),
+                                 ("Y", 500, .53), ("Z", 500, .8)], 5)
+        self._assert_no_reversal(run)
+
+
+# ---------------------------------------------------------------------------
+# R7  Score and its uncertainty (D7, decision C)
+# ---------------------------------------------------------------------------
+
+class R7_ScoreUncertainty(unittest.TestCase):
+
+    def test_R7_small_group_dominated_feature(self):
+        """A feature with 30 groups of 12 rows (plus two large groups) is
+        flagged as dominated by groups of 10-49 rows, its interval is wide,
+        and its disparity is centred on the overall rate."""
+        rng = np.random.RandomState(7)
+        groups = [("S%02d" % i, 12, rng.choice([1, 3, 5, 7, 9, 11]) / 12.0)
+                  for i in range(30)]
+        groups += [("L1", 600, .35), ("L2", 600, .55)]
+        df = _groups_df(groups, "state", 7)
+        df["race"] = rng.choice(["A", "B"], len(df))
+        run = run_pipeline(_shuffle(df, 7), "justice", "is_recid")
+        f = run.feature("Region")
+        with self.subTest("flagged as small-group dominated"):
+            self.assertIs(f.get("small_group_dominated"), True)
+        with self.subTest("bootstrap interval reported and wide (>= 0.10)"):
+            ci = f.get("disparity_ci")
+            self.assertTrue(ci and len(ci) == 2, "no disparity_ci")
+            self.assertGreaterEqual(ci[1] - ci[0], 0.10)
+        with self.subTest("disparity centred on the overall rate"):
+            self.assertEqual(f.get("disparity_reference"), "overall_rate")
+            self.assertAlmostEqual(f.get("reference_rate", -1),
+                                   df["is_recid"].mean(), places=6)
+
+
+# ---------------------------------------------------------------------------
+# R8  Reporting (D6), real COMPAS data
+# ---------------------------------------------------------------------------
+
+class R8_Reporting(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        path = os.path.join(DATA_ROOT, "Justice_Real Datasets", "compas_dataset.csv")
+        cls.compas = run_pipeline(bc.smart_read_csv(path), "justice", "is_recid")
+
+    def test_R8a_small_groups_listed_as_not_corrected(self):
+        for name, n in (("Asian", 32), ("Native American", 18)):
+            with self.subTest(name):
+                g = self.compas.group("Ethnicity", name)
+                self.assertIsNotNone(g, "%s not listed in features.Ethnicity.groups" % name)
+                self.assertEqual(g.get("n"), n)
+                self.assertEqual(g.get("class"), "measured_only")
+                self.assertFalse(g.get("corrected"))
+                self.assertIn("floor", (g.get("reason") or "").lower())
+
+    def test_R8b_headline_compares_correctable_groups_only(self):
+        text = self.compas.report_text()
+        start = text.find("column: race")
+        self.assertGreater(start, -1, "Ethnicity finding not found in report.pdf")
+        end = text.find("This gap", start)
+        sentence = text[start:end if end > start else start + 250]
+        for name in ("Asian", "Native American"):
+            with self.subTest(name):
+                self.assertNotIn(name, sentence,
+                                 "headline uses a group below the floor: %s" % sentence)
+
+
+# ---------------------------------------------------------------------------
+# R11  Utility alongside fairness
+# ---------------------------------------------------------------------------
+
+class R11_Utility(unittest.TestCase):
+
+    def test_R11_fairness_gain_with_measured_accuracy_cost(self):
+        """Removable bias: the outcome depends on a legitimate predictor x
+        plus a group shift. Correction must reduce the bias score, and a
+        fixed reference classifier evaluated on held-out original rows must
+        keep its AUC within the baseline's 95% interval."""
+        rng = np.random.RandomState(11)
+        n = 4000
+        race = rng.choice(["A", "B"], n)
+        x = rng.normal(0, 1, n)
+        logit = 1.2 * x + np.where(race == "A", -0.6, 0.6)
+        df = pd.DataFrame({
+            "race": race,
+            "sex": rng.choice(["M", "F"], n),
+            "x_score": np.round(x, 3),
+            "is_recid": binary_outcome(rng, 1 / (1 + np.exp(-logit))),
+        })
+        run = run_pipeline(df, "justice", "is_recid")
+        scores = run.audit.get("bias_scores") or {}
+        u = run.audit.get("utility")
+        with self.subTest("utility block reported"):
+            self.assertIsNotNone(u, "no utility block in audit_trail.json")
+        with self.subTest("bias score improves"):
+            self.assertLess(scores.get("final"), scores.get("initial"))
+        if u:
+            with self.subTest("AUC after correction within the baseline's interval"):
+                o, c = u["auc_original"], u["auc_corrected"]
+                self.assertGreaterEqual(c["mean"], o["ci_low"])
+            with self.subTest("per-group TPR and FPR reported"):
+                self.assertIn("A", u.get("per_group", {}).get("Ethnicity", {}))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
