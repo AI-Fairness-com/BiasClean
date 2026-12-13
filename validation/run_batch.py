@@ -90,6 +90,9 @@ def load_settings(path):
         for key in ("id", "domain", "file", "target", "threshold", "svm"):
             if key not in d:
                 raise SystemExit("datasets.json: entry %r lacks %r" % (d.get("id"), key))
+    unknown = sorted(set(settings.get("predictors") or {}) - set(ids))  # v3.11.0 R11
+    if unknown:
+        raise SystemExit("datasets.json: predictors given for unknown dataset ids %r" % unknown)
     return settings
 
 
@@ -152,6 +155,8 @@ def worker_main(job_path):
         kwargs = {}
         if job.get("confirm"):  # v3.11.0 R1: fixed answers to the Y/N confirmations
             kwargs["confirmed_mappings"] = list(job["confirm"])
+        if job.get("predictors"):  # v3.11.0 R11: the fixed predictors of the reference classifier
+            kwargs["utility_predictors"] = list(job["predictors"])
         pipeline.process_dataset(
             file_path=job["file"],
             target_column=job["target"],
@@ -217,6 +222,16 @@ def summarise_run(run_dir):
         "pending_confirmation": "; ".join(
             p.get("column", "") for p in a.get("pending_confirmation") or []),
     })
+    # v3.11.0 R11: what the correction cost in accuracy
+    u = a.get("utility") or {}
+    uo, uc, ud = u.get("auc_original") or {}, u.get("auc_corrected") or {}, u.get("auc_difference") or {}
+    row.update({
+        "auc_original": uo.get("mean", ""),
+        "auc_corrected": uc.get("mean", ""),
+        "auc_difference": ud.get("mean", ""),
+        "auc_difference_ci": ("%.4f to %.4f" % (ud["ci_low"], ud["ci_high"])) if ud else "",
+        "utility_verdict": u.get("verdict") or u.get("corrected_status") or u.get("reason") or "",
+    })
     return row
 
 
@@ -225,6 +240,8 @@ SUMMARY_FIELDS = ["dataset", "mode", "status", "seconds", "pipeline_version",
                   "final_score", "mitigated", "records_before", "records_after",
                   "rebalance_gate_accepted", "fuse_excluded",
                   "small_groups_excluded", "pending_confirmation",
+                  "auc_original", "auc_corrected", "auc_difference",
+                  "auc_difference_ci", "utility_verdict",
                   "corrected_csv_sha256", "error"]
 
 # ---------------------------------------------------------------------------
@@ -299,6 +316,7 @@ def run_batch(args):
             "threshold": d["threshold"],
             "svm": d["svm"],
             "confirm": d.get("confirm", []),
+            "predictors": (settings.get("predictors") or {}).get(d["id"], []),
             "mode": mode,
         }
         job_path = os.path.join(run_dir, "job.json")
