@@ -1,0 +1,18 @@
+{
+  "_note": "BiasClean batch-runner settings (Pathway step 2). One fixed entry per dataset. 'file' is relative to the data root (default: <repo>/data/real_datasets). 'threshold' and 'svm' are the fixed answers to the interactive prompts. Edit only with Hamid's approval: changing an entry changes the baseline.",
+  "modes": ["audit_first", "legacy"],
+  "datasets": [
+    {"id": "compas",       "domain": "justice",    "file": "Justice_Real Datasets/compas_dataset.csv",                     "target": "is_recid",                 "threshold": 0.80, "svm": false},
+    {"id": "nij",          "domain": "justice",    "file": "Justice_Real Datasets/nij-challenge2021_full_dataset.csv",     "target": "Recidivism_Within_3years", "threshold": 0.80, "svm": false},
+    {"id": "communities",  "domain": "justice",    "file": "Justice_Real Datasets/communities_prepared.csv",               "target": "HighCrime",                "threshold": 0.80, "svm": false},
+    {"id": "hmda",         "domain": "finance",    "file": "Finance_Real Datasets/hmda_wa_race_cut.csv",                   "target": "loan_approved",            "threshold": 0.80, "svm": false},
+    {"id": "german",       "domain": "finance",    "file": "Finance_Real Datasets/Preprossessed_german_credit.csv",        "target": "CreditRisk",               "threshold": 0.80, "svm": false},
+    {"id": "openintro",    "domain": "hiring",     "file": "Hiring_Real Datasets/OpenIntro_resume.csv",                    "target": "received_callback",        "threshold": 0.80, "svm": false},
+    {"id": "diabetes",     "domain": "health",     "file": "Health_Real Datasets/diabetes_race_cut.csv",                   "target": "readmitted_30d",           "threshold": 0.80, "svm": false},
+    {"id": "heart",        "domain": "health",     "file": "Health_Real Datasets/heart_disease_binary.csv",                "target": "heart_disease",            "threshold": 0.80, "svm": false},
+    {"id": "barpass",      "domain": "education",  "file": "Education_Real Datasets/bar_pass_prediction.csv",              "target": "pass_bar",                 "threshold": 0.80, "svm": false},
+    {"id": "studentinfo",  "domain": "education",  "file": "Education_Real Datasets/studentInfo_binary.csv",               "target": "completed",                "threshold": 0.80, "svm": false},
+    {"id": "bank",         "domain": "business",   "file": "Business_Real Datasets/bank-full.csv",                         "target": "y",                        "threshold": 0.80, "svm": false},
+    {"id": "acs",          "domain": "governance", "file": "Governance_Real Datasets/acs_public_coverage_wa_2018_renamed.csv", "target": "PUBCOV",               "threshold": 0.80, "svm": false}
+  ]
+}
