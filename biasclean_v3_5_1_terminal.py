@@ -2999,9 +2999,11 @@ class HierarchicalMapper:
             "health": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["bmi", "smoking", "history", "medication", "treatment"],
-                    "DisabilityStatus": ["disability", "handicap", "impairment", "condition"],
-                    "Region": ["postcode", "zipcode", "location", "clinic", "hospital"]
+                    # v3.11.0 (R1): clinical factors (bmi, smoking, history,
+                    # medication, treatment), "condition" (clinical as often as
+                    # disability) and care sites (clinic, hospital) removed.
+                    "DisabilityStatus": ["disability", "handicap", "impairment"],
+                    "Region": ["postcode", "zipcode", "location"]
                 },
                 "exclusion_patterns": ["id", "name", "patient_id", "ssn", "mrn", "record_id"]
             },
