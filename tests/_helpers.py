@@ -1,10 +1,11 @@
 # -*- coding: utf-8 -*-
 """Shared helpers for the BiasClean rule tests (behaviour spec, Pathway step 3).
 
-Every test runs the real pipeline end to end (process_dataset, SVM off) on a
-small synthetic or real dataset, inside its own temporary folder, then reads
-the audit_trail.json the pipeline wrote. No test calls an internal function,
-so the tests keep working while the correction step is redesigned.
+Every test runs the real pipeline end to end (process_dataset, SVM off unless
+R9 requests it) on a small synthetic or real dataset, inside its own temporary
+folder, then reads the audit_trail.json the pipeline wrote. No test calls an
+internal function, so the tests keep working while the correction step is
+redesigned.
 """
 
 import json
@@ -82,14 +83,16 @@ class Run(object):
         return " ".join(text.split())
 
 
-def run_pipeline(df, domain, target, mode="legacy", threshold=0.80, **kwargs):
+def run_pipeline(df, domain, target, mode="legacy", threshold=0.80, enable_svm=False, **kwargs):
     """Run the pipeline on df in a fresh temporary folder; return a Run.
-    Extra keyword arguments go to process_dataset (e.g. utility_predictors)."""
+    enable_svm is passed to UniversalBiasClean (R9 requests the withdrawn
+    SVM stage). Extra keyword arguments go to process_dataset (e.g.
+    utility_predictors)."""
     folder = tempfile.mkdtemp(prefix="biasclean_test_")
     old = os.getcwd()
     os.chdir(folder)
     try:
-        pipe = bc.UniversalBiasClean(domain=domain, mode=mode, enable_svm=False)
+        pipe = bc.UniversalBiasClean(domain=domain, mode=mode, enable_svm=enable_svm)
         results = pipe.process_dataset(df=df, target_column=target,
                                        auto_approve_threshold=threshold, **kwargs)
         with open(os.path.join("biasclean_results", "audit_trail.json"), "r") as f:

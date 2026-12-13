@@ -23,6 +23,8 @@ Fields that do not exist in the baseline and that these tests define:
   utility                    {auc_original, auc_corrected: {mean, ci_low,
                               ci_high}, per_group, classifier, folds, seed}
                                                                (R11)
+  svm_enforcement.withdrawn  true when the SVM stage was requested; the
+                             stage is withdrawn in v3.11.0      (R9)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -432,6 +434,108 @@ class R8_Reporting(unittest.TestCase):
             with self.subTest(name):
                 self.assertNotIn(name, sentence,
                                  "headline uses a group below the floor: %s" % sentence)
+
+
+# ---------------------------------------------------------------------------
+# R9  SVM stage withdrawn (D8, decision D)
+# ---------------------------------------------------------------------------
+
+class R9_SvmStageWithdrawn(unittest.TestCase):
+    """R9 (decision D, option 1, approved 13 Dec 2026): BiasClean delivers
+    dataset-level correction only, the original rows plus sample_weight. The
+    SVM stage (fairlearn ExponentiatedGradient around an SVC) is withdrawn:
+    requesting it gives the same run as SVM off, recorded as withdrawn."""
+
+    @staticmethod
+    def _data():
+        """The R11 synthetic data: a removable group shift plus x_score."""
+        rng = np.random.RandomState(11)
+        n = 4000
+        race = rng.choice(["A", "B"], n)
+        x = rng.normal(0, 1, n)
+        logit = 1.2 * x + np.where(race == "A", -0.6, 0.6)
+        return pd.DataFrame({
+            "race": race,
+            "sex": rng.choice(["M", "F"], n),
+            "x_score": np.round(x, 3),
+            "is_recid": binary_outcome(rng, 1 / (1 + np.exp(-logit))),
+        })
+
+    @staticmethod
+    def _corrected(run):
+        return pd.read_csv(os.path.join(run.folder, "biasclean_results",
+                                        "corrected_dataset.csv"))
+
+    def test_R9a_svm_request_gives_the_svm_off_run(self):
+        """SVM on and SVM off give the same corrected file, scores, features
+        and utility block; the file has no svm_ columns and keeps the
+        observed outcome; audit_trail.json records the stage as withdrawn,
+        not applied."""
+        df = self._data()
+        off = run_pipeline(df, "justice", "is_recid", utility_predictors=["x_score"])
+        on = run_pipeline(df, "justice", "is_recid", enable_svm=True,
+                          utility_predictors=["x_score"])
+        c_off, c_on = self._corrected(off), self._corrected(on)
+        with self.subTest("no svm_ columns in the corrected file"):
+            self.assertEqual([c for c in c_on.columns if c.startswith("svm_")], [])
+        with self.subTest("observed outcome kept"):
+            self.assertTrue((c_on["is_recid"].to_numpy() == df["is_recid"].to_numpy()).all())
+        with self.subTest("corrected file identical to the SVM-off run"):
+            pd.testing.assert_frame_equal(c_on, c_off)
+        for key in ("bias_scores", "features", "utility"):
+            with self.subTest("%s identical to the SVM-off run" % key):
+                self.assertEqual(on.audit.get(key), off.audit.get(key))
+        svm = on.audit.get("svm_enforcement") or {}
+        with self.subTest("recorded as withdrawn"):
+            self.assertIs(svm.get("withdrawn"), True)
+        with self.subTest("recorded as not applied"):
+            self.assertIs(svm.get("applied"), False)
+
+    def test_R9b_no_classifier_stage_and_no_dataset_column_names(self):
+        """With SVM requested no SVC is ever fitted, and no text value in
+        the pipeline's code names a column of one particular dataset (the
+        D8 list from the SVM stage: COMPAS and OULAD columns). Docstrings
+        and other bare strings, comments and the demo-data generator
+        create_sample_justice_dataset are not code that processes a user's
+        data, so they are skipped."""
+        import ast
+        from unittest import mock
+        from sklearn.svm import SVC
+        calls = []
+        original_fit = SVC.fit
+
+        def counting_fit(self, *args, **kwargs):
+            calls.append(1)
+            return original_fit(self, *args, **kwargs)
+
+        with mock.patch.object(SVC, "fit", counting_fit):
+            run_pipeline(self._data(), "justice", "is_recid", enable_svm=True,
+                         utility_predictors=["x_score"])
+        with self.subTest("no SVC fitted"):
+            self.assertEqual(len(calls), 0, "SVC.fit called %d times" % len(calls))
+
+        forbidden = ("decile", "score_text", "charge_degree", "two_year_recid",
+                     "violent_recid", "priors_count", "juv_fel_count",
+                     "juv_misd_count", "juv_other_count", "r_days_from_arrest",
+                     "type_of_assessment", "custody", "final_result")
+        with open(bc.__file__, "r", encoding="utf-8") as f:
+            tree = ast.parse(f.read())
+        skip = set()
+        for node in ast.walk(tree):
+            # a bare string statement (any docstring, including the file's
+            # second, changelog docstring) is text, not code
+            if (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+                    and isinstance(node.value.value, str)):
+                skip.add(id(node.value))
+            if (isinstance(node, ast.FunctionDef)
+                    and node.name == "create_sample_justice_dataset"):
+                skip.update(id(n) for n in ast.walk(node))
+        hits = sorted({(n.lineno, n.value) for n in ast.walk(tree)
+                       if isinstance(n, ast.Constant) and isinstance(n.value, str)
+                       and id(n) not in skip
+                       and any(w in n.value.lower() for w in forbidden)})
+        with self.subTest("no dataset-specific column names in code"):
+            self.assertEqual(hits, [])
 
 
 # ---------------------------------------------------------------------------
