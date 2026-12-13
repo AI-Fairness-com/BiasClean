@@ -423,8 +423,9 @@ def compare(dir_a, dir_b, limit=50):
             continue
         diffs = []
         ra, rb = runs_a[run], runs_b[run]
-        if ra.get("status") != rb.get("status"):
-            diffs.append("status: %s vs %s" % (ra.get("status"), rb.get("status")))
+        if ra.get("status") != "ok" or rb.get("status") != "ok":
+            diffs.append("run not ok: A=%s, B=%s (a failed run never counts as identical)"
+                         % (ra.get("status"), rb.get("status")))
         if ra.get("corrected_csv_sha256") != rb.get("corrected_csv_sha256"):
             diffs.append("corrected_dataset.csv: DIFFERENT")
         ja = os.path.join(dir_a, run, "biasclean_results", "audit_trail.json")
