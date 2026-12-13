@@ -9662,6 +9662,32 @@ def create_sample_governance_dataset(n_samples: int = 2000, seed: int = 42) -> p
 # 9. INTERACTIVE COLAB INTERFACE v3.0 ENHANCED
 # ============================================================================
 
+def confirm_domain_tier_matches(df, domain, target_column):
+    """v3.11.0 (R1, decision B): ask the user about every column whose name
+    matches only a domain-specific keyword. Returns the confirmed columns."""
+    mapper = HierarchicalMapper(domain=domain)
+    candidates = []
+    for column in df.columns:
+        if column == target_column:
+            continue
+        m = mapper.map_column(column, df[column].dropna())
+        if m.get("tier") == "domain" and m.get("feature") not in (None, "__exclude__", "__outcome__"):
+            candidates.append((column, m["feature"]))
+    if not candidates:
+        return []
+    print(f"\n{'='*80}")
+    print("CONFIRM DOMAIN-SPECIFIC MATCHES")
+    print(f"{'='*80}")
+    print("These columns match a domain keyword only. BiasClean will treat a")
+    print("column as a protected attribute only if you confirm it.")
+    confirmed = []
+    for column, feature in candidates:
+        answer = input(f"  Use '{column}' as {feature}? (y/N): ").strip().lower()
+        if answer == "y":
+            confirmed.append(column)
+    return confirmed
+
+
 def run_interactive_pipeline():
     """Interactive interface for Colab users with v3.0 enhancements"""
     try:
