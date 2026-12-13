@@ -2011,21 +2011,11 @@ from datetime import datetime
 from scipy.stats import fisher_exact, chi2_contingency, norm
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.preprocessing import StandardScaler
-from sklearn.svm import SVC
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
-from sklearn.model_selection import train_test_split
-
-# v3.3.0: Smart SVM. fairlearn is a real dependency (`pip install fairlearn`),
-# not vendored -- guarded so a no-code user who hasn't installed it yet gets
-# an actionable warning and an automatic fallback to the legacy SVM path,
-# rather than the whole pipeline refusing to even import.
-try:
-    from fairlearn.reductions import ExponentiatedGradient, EqualizedOdds, DemographicParity
-    FAIRLEARN_AVAILABLE = True
-except ImportError:
-    FAIRLEARN_AVAILABLE = False
+# v3.11.0 (R9): the SVM stage is withdrawn, so its imports (SVC,
+# StandardScaler, train_test_split and fairlearn's ExponentiatedGradient)
+# are removed with it; earlier SVM results are reproducible from 8c92444.
 
 # ============================================================================
 # STRUCTURED LOGGING (Phase 4, Workstream F)
