@@ -7256,55 +7256,11 @@ class UniversalBiasClean:
                         else:
                             validation_summary["passed"] += 1
 
-                        # v3.10.6 FIX (open item 5): Tier 2 (domain-specific
-                        # contextual_patterns) matches were flat-capped at
-                        # 0.75 confidence regardless of how strong the
-                        # match's actual statistical evidence turned out to
-                        # be -- meaning even a domain match with an
-                        # extremely low, highly significant p-value could
-                        # never clear the 0.80 default auto-approval
-                        # threshold on confidence alone (this is exactly
-                        # why German Credit needed a manual
-                        # auto_approve_threshold=0.70 override to include
-                        # its real SES columns, see the v3.10.3->v3.10.4
-                        # saga above). Now, once validation has actually
-                        # run and a p-value is available, a Tier-2 match's
-                        # confidence is adjusted upward from its 0.75 base
-                        # by an amount that scales with how strong that
-                        # evidence is -- capped at 0.81, deliberately kept
-                        # just above the 0.80 default threshold but still
-                        # below Tier 1/universal's 0.85 floor, so a
-                        # domain-specific match can never outrank a
-                        # universal one even at its strongest, and only
-                        # genuinely strong evidence (p<0.001) can clear
-                        # auto-approval without a manual override -- a
-                        # weak or non-significant Tier-2 match stays at
-                        # its original 0.75 and still requires one, which
-                        # is the conservative behavior a fairness tool
-                        # should default to. The original tier-assigned
-                        # confidence is preserved under "base_confidence"
-                        # for audit-trail transparency; this never touches
-                        # Tier 1/universal matches (those already vary
-                        # 85-98% via a different, pre-existing mechanism)
-                        # or the __outcome__ tier (excluded from this
-                        # branch entirely, see the item-6 fix above).
-                        if mapping.get("tier") == "domain":
-                            p_value = (validation.get("statistics", {}) or {}).get("p_value")
-                            if p_value is not None:
-                                if p_value < 0.001:
-                                    bonus = 0.06
-                                elif p_value < 0.01:
-                                    bonus = 0.04
-                                elif p_value < 0.05:
-                                    bonus = 0.02
-                                else:
-                                    bonus = 0.0
-                                base_confidence = mapping.get("confidence", 0.75)
-                                mapping = {
-                                    **mapping,
-                                    "base_confidence": base_confidence,
-                                    "confidence": min(base_confidence + bonus, 0.81),
-                                }
+                        # v3.11.0 (R1): the v3.10.7 confidence bonus (up to +0.06
+                        # for a low p-value) is removed. Predicting the outcome is
+                        # not evidence that a column is a protected
+                        # characteristic; a domain-tier match keeps its 0.75 and
+                        # goes to the user for confirmation (decision B).
 
                         validated_proposals[column] = [{
                             **mapping,
