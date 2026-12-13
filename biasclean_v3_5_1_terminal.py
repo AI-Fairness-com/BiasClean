@@ -4995,8 +4995,9 @@ class ReportGenerator:
                 label = "the outcome variable" if feature == "__outcome__" else f"'{feature}'"
                 winner = (selected_columns or {}).get(feature)
                 winner_txt = (
-                    f"'{winner}' was used for the actual analysis (based on statistical "
-                    f"evidence and mapping confidence together, not simply which one was listed first)."
+                    f"'{winner}' was used for the actual analysis (chosen on data quality "
+                    f"only: no small groups, then fewest groups below 50 rows, then mapping "
+                    f"confidence, then file order -- never on its link to the outcome)."
                     if winner else
                     "Only one is actually used for the analysis."
                 )
