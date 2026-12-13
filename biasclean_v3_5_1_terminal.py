@@ -8783,6 +8783,9 @@ class UniversalBiasClean:
             "stage_bias_scores": self._stage_tracker_summary if hasattr(self, "_stage_tracker_summary") else {},
             "sampling_attribution": self._sampling_summary if hasattr(self, "_sampling_summary") else {},
             "column_mappings": self.approved_mappings,
+            # v3.11.0 (R1, decision B): domain-tier matches awaiting the
+            # user's confirmation; none of them was used in this run.
+            "pending_confirmation": getattr(self, "pending_confirmation", []),
             # Surfaces the SVM regression check in the machine-readable
             # output itself, not just a console line that scrolls by --
             # a no-code user reading only audit_trail.json/report.pdf
