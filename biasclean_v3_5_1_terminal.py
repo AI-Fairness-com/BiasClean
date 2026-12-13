@@ -3872,32 +3872,9 @@ class BiasCleanEngine:
                            target_column: str) -> float:
         """Calculate outcome disparity for a protected feature"""
         column = self._feature_map.get(feature)
-        if not column or column not in df.columns or target_column not in df.columns:
+        if not column:
             return 0.0
-
-        try:
-            group_rates = {}
-            for group in df[column].unique():
-                if pd.isna(group):
-                    continue
-                group_data = df[df[column] == group]
-                if len(group_data) >= 10:
-                    rate = _wmean(group_data, target_column)  # v3.11.0 (R4): weighted
-                    group_rates[str(group)] = rate
-
-            if len(group_rates) < 2:
-                return 0.0
-
-            rates = np.array(list(group_rates.values()))
-            mean_rate = np.mean(rates)
-
-            if mean_rate == 0:
-                return 0.0
-            cv_disparity = np.std(rates) / mean_rate
-            return min(cv_disparity, 1.0)
-
-        except Exception:
-            return 0.0
+        return self._calculate_disparity_direct(df, column, target_column)
 
     def transform_industry(self, df: pd.DataFrame,
                          diagnostic_results: Dict, rebalance_method: str = "reweighing") -> pd.DataFrame:
@@ -5062,34 +5039,9 @@ class BiasCleanEngine:
 
     def _calculate_disparity_direct(self, df: pd.DataFrame, column: str,
                                   target_column: str) -> float:
-        """Calculate disparity directly without feature map lookup"""
-        if column not in df.columns or target_column not in df.columns:
-            return 0.0
-
-        try:
-            group_rates = {}
-            for group in df[column].unique():
-                if pd.isna(group):
-                    continue
-                group_data = df[df[column] == group]
-                if len(group_data) >= 10:
-                    rate = _wmean(group_data, target_column)  # v3.11.0 (R4): weighted
-                    group_rates[str(group)] = rate
-
-            if len(group_rates) < 2:
-                return 0.0
-
-            rates = np.array(list(group_rates.values()))
-            mean_rate = np.mean(rates)
-
-            if mean_rate == 0:
-                return 0.0
-
-            cv_disparity = np.std(rates) / mean_rate
-            return min(cv_disparity, 1.0)
-
-        except Exception:
-            return 0.0
+        """Disparity of one column, around the run's reference rate
+        (v3.11.0, R7: see _feature_disparity)."""
+        return _feature_disparity(df, column, target_column, self._reference_rate)["disparity"]
 
     # PHASE 3.5, Workstream C: BiasClean's own disparity_final has always
     # been a coefficient-of-variation figure -- the spread across ALL
@@ -5108,9 +5060,10 @@ class BiasCleanEngine:
     def _calculate_worst_group_deviation_direct(self, df: pd.DataFrame, column: str,
                                                  target_column: str):
         """Return (worst_group_name, worst_group_relative_deviation) --
-        the single group whose rate deviates furthest from the feature's
-        own mean rate, as a fraction of that mean. None, 0.0 if there
-        aren't at least 2 groups clearing the 10-sample floor."""
+        the single group whose rate deviates furthest from the run's
+        reference rate (the overall rate, v3.11.0 R7), as a fraction of it.
+        None, 0.0 if there aren't at least 2 groups clearing the 10-sample
+        floor."""
         if column not in df.columns or target_column not in df.columns:
             return None, 0.0
 
@@ -5126,8 +5079,11 @@ class BiasCleanEngine:
             if len(group_rates) < 2:
                 return None, 0.0
 
-            mean_rate = np.mean(list(group_rates.values()))
-            if mean_rate == 0:
+            # v3.11.0 (R7): around the run's reference rate (the overall
+            # rate), not the mean of the group rates
+            mean_rate = (self._reference_rate if self._reference_rate is not None
+                         else float(df[target_column].mean()))
+            if not mean_rate > 0:
                 return None, 0.0
 
             worst_group, worst_rate = max(
@@ -5903,6 +5859,49 @@ class ReportGenerator:
                 </div>
             """
 
+        # v3.11.0 (R7): how each disparity was measured, with its interval
+        measures_html = ""
+        measures = results.get("disparity_measures") or {}
+        if measures:
+            def _d(value, ci):
+                if not isinstance(value, (int, float)):
+                    return "–"
+                if ci:
+                    return f"{value:.3f} ({ci[0]:.3f}–{ci[1]:.3f})"
+                return f"{value:.3f}"
+
+            measure_rows, flagged = "", False
+            for feature, m in measures.items():
+                mark = " *" if m.get("small_group_dominated") else ""
+                flagged = flagged or bool(mark)
+                smallest = m.get("smallest_group_n")
+                measure_rows += (f"<tr><td>{self._humanize(feature)}{mark}</td>"
+                                 f"<td>{m.get('n_groups_measured', 0)}</td>"
+                                 f"<td>{f'{smallest:,}' if smallest else '–'}</td>"
+                                 f"<td>{_d(m.get('disparity_initial'), m.get('disparity_ci'))}</td>"
+                                 f"<td>{_d(m.get('disparity_final'), m.get('disparity_final_ci'))}</td></tr>")
+            flag_txt = ('<p class="muted">* Most of this disparity comes from groups of 10 to 49 rows, '
+                        'which are measured but never corrected: read it with caution.</p>'
+                        if flagged else "")
+            ref = next(iter(measures.values())).get("reference_rate")
+            ref_txt = f"{ref * 100:.1f}%" if isinstance(ref, (int, float)) else "the overall rate"
+            measures_html = f"""
+                <div class="section" style="page-break-inside: auto;">
+                    <h2>How each disparity was measured</h2>
+                    <p class="muted">Each feature's disparity is the spread of its groups' outcome rates
+                    around the overall rate of {ref_txt} (the rate the correction aims for), relative to that
+                    rate, after removing the spread that sampling noise alone would give (Lum, Zhang and Bower,
+                    FAccT 2022); groups of 10 or more rows count equally. The 95% interval comes from 1,000
+                    bootstrap resamples; after correction it treats the weights as fixed. The overall bias score
+                    adds these disparities with the domain weights; features not found in the data count as
+                    zero, so the score compares results within this dataset only.</p>
+                    <table><tr><th>Feature</th><th>Groups measured</th><th>Smallest group</th>
+                    <th>Disparity before (95% interval)</th><th>Disparity after (95% interval)</th></tr>
+                    {measure_rows}</table>
+                    {flag_txt}
+                </div>
+            """
+
         # v3.11.0 (R4): the correction is a weight column, not new rows
         weights_note_html = ""
         ws = results.get("weight_summary")
@@ -6053,7 +6052,7 @@ class ReportGenerator:
         <p><span class="badge">{light_word}</span></p>
         <p style="font-size:16px; margin-top:16px;">{plain_action}</p>
         <table class="metric-table"><tr>
-            <td><div class="metric-value">{initial_bias:.2f} → {final_bias:.2f}</div><div class="metric-label">Overall bias score (0 = no gap, lower is better)</div></td>
+            <td><div class="metric-value">{initial_bias:.2f} → {final_bias:.2f}</div><div class="metric-label">Overall bias score (0 = no gap, lower is better; compares results within this dataset only)
             <td><div class="metric-value">{improvement:+.0f}%</div><div class="metric-label">Improvement after rebalancing</div></td>
             <td><div class="metric-value">{integrity.get('records_before', 0):,} → {integrity.get('records_after', 0):,}</div><div class="metric-label">Records before → after</div></td>
         </tr></table>
@@ -6068,6 +6067,8 @@ class ReportGenerator:
     </div>
 
     {not_corrected_html}
+
+    {measures_html}
 
     {f'<div class="section">{charts_html}</div>' if charts_html else ''}
 
@@ -7021,15 +7022,9 @@ class EnhancedStageScoreTracker:
                 'timestamp': datetime.now().isoformat()
             }
 
-            # Add confidence intervals if calculator provided
-            if confidence_calculator is not None and bias_score is not None:
-                # Create array of bias scores for CI calculation
-                # (simplified - in real usage this would be from bootstrap samples)
-                ci_lower, ci_mean, ci_upper = confidence_calculator.calculate_ci(
-                    np.array([bias_score] * 100)  # Placeholder
-                )
-                stage_data['ci_lower'] = ci_lower
-                stage_data['ci_upper'] = ci_upper
+            # v3.11.0 (R7): no interval here. The former ci_lower/ci_upper
+            # bootstrapped 100 copies of the same score, so both equalled
+            # it; real intervals are per feature (features.<F>.disparity_ci).
 
             self.stages[stage_name] = stage_data
 
@@ -7420,6 +7415,8 @@ class UniversalBiasClean:
             "group_rates_final": {},
             # v3.11.0 (R8): every group listed, none corrected
             "group_tables": self._build_group_tables(feature_map, target, None, None),
+            # v3.11.0 (R7): how each disparity was measured, with its interval
+            "disparity_measures": self._build_disparity_measures(feature_map, target, None, False),
             "feature_interactions": {},
             "dataset_info": {
                 "records": len(self.original_df),
@@ -7843,6 +7840,9 @@ class UniversalBiasClean:
 
             self.engine._feature_map = feature_map
             self.engine._target_column = final_target
+            # v3.11.0 (R7): the run's reference rate, the centre of every
+            # disparity and the rate the correction targets
+            self.engine._reference_rate = float(self.original_df[final_target].mean())
 
             logger.info(f"   Target column: '{final_target}'")
             logger.info(f"   Features for analysis (with domain weights):")
@@ -9049,9 +9049,52 @@ class UniversalBiasClean:
         results["group_tables"] = self._build_group_tables(
             feature_map, target_column, effective_target_column, diagnostic_results)
         results["weight_summary"] = getattr(self, "weight_summary", None)  # v3.11.0 (R4)
+        # v3.11.0 (R7): how each disparity was measured, with its interval;
+        # shared by the report and audit_trail.json
+        results["disparity_measures"] = self._build_disparity_measures(
+            feature_map, target_column, effective_target_column,
+            bool(diagnostic_results.get("requires_mitigation")))
         results["feature_interactions"] = self._compute_feature_interactions(diagnostic_results, validation)
 
         return results
+
+    def _build_disparity_measures(self, feature_map: Dict, target_column: str,
+                                  final_target_column: Optional[str],
+                                  mitigation_ran: bool) -> Dict:
+        """v3.11.0 (R7): per feature -- every mapped feature, in every run --
+        its disparity before and after correction and the facts needed to
+        read it: the centre (the run's reference rate), the groups measured,
+        the smallest of them, the small-group flag (all from the original
+        data) and the bootstrap interval of each disparity. When no
+        mitigation ran the data are unchanged, so after = before."""
+        p = self.engine._reference_rate
+        df0, df1 = self.original_df, self.corrected_df
+        if p is None or df0 is None or target_column not in df0.columns:
+            return {}
+        has_final = (mitigation_ran and df1 is not None and final_target_column is not None
+                     and final_target_column in df1.columns)
+        measures = {}
+        for feature, column in feature_map.items():
+            if column not in df0.columns:
+                continue
+            m = _feature_disparity(df0, column, target_column, p)
+            ci0 = _disparity_ci(df0, column, target_column, p)
+            final = has_final and column in df1.columns
+            measures[feature] = {
+                "disparity_initial": m["disparity"],
+                "disparity_final": (_feature_disparity(df1, column, final_target_column, p)["disparity"]
+                                    if final else m["disparity"]),
+                "disparity_reference": "overall_rate",
+                "reference_rate": p,
+                "n_groups_measured": m["n_groups_measured"],
+                "smallest_group_n": m["smallest_group_n"],
+                "small_group_share": m["small_group_share"],
+                "small_group_dominated": m["small_group_dominated"],
+                "disparity_ci": ci0,
+                "disparity_final_ci": (_disparity_ci(df1, column, final_target_column, p)
+                                       if final else ci0),
+            }
+        return measures
 
     def _build_group_tables(self, feature_map: Dict, target_column: str,
                             final_target_column: Optional[str],
@@ -9283,6 +9326,10 @@ class UniversalBiasClean:
                 "group_rates_final": self.results.get("group_rates_final", {}).get(feature),
                 # v3.11.0 (R3, R8): every group with its class and reason
                 "groups": (self.results.get("group_tables") or {}).get(feature, []),
+                # v3.11.0 (R7): centre, groups measured, small-group flag
+                # and bootstrap intervals; also sets disparity_initial/final
+                # above for every feature, not only mitigated ones
+                **((self.results.get("disparity_measures") or {}).get(feature) or {}),
                 # PHASE 3.5, Workstream C: disparity_initial/disparity_final
                 # above are BiasClean's long-standing coefficient-of-
                 # variation figure -- an average across all groups. That
@@ -9343,6 +9390,11 @@ class UniversalBiasClean:
             "bias_scores": {
                 "initial": diagnostics.get("initial_bias_score", 0),
                 "final": diagnostics.get("final_bias_score", 0),
+                # v3.11.0 (R7, decision C)
+                "reference_rate": self.engine._reference_rate,
+                "comparability": ("within this dataset only: features not found in the "
+                                  "data count as zero, so scores of datasets with "
+                                  "different features are not comparable"),
             },
             "audit": self.audit_results["recommendation"] if hasattr(self, 'audit_results') else None,
             # v3.11.0 (R8): the audit's list of small and disadvantaged groups
