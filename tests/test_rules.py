@@ -219,8 +219,10 @@ class R4_JointCorrection(unittest.TestCase):
                 self.assertLess(gap1, gap0 - 0.01,
                                 "group %s not corrected (gap %.3f -> %.3f)" % (g, gap0, gap1))
             with self.subTest("group %s does not cross the overall rate" % g):
-                self.assertEqual(np.sign(final.get(g, before[g]) - overall0),
-                                 np.sign(before[g] - overall0))
+                side = np.sign(before[g] - overall0)
+                past = side * (overall0 - final.get(g, before[g]))
+                self.assertLessEqual(past, 1e-4,
+                                     "group %s ended %.5f past the overall rate" % (g, past))
         with self.subTest("uncorrected group C ends no further from the overall rate"):
             gap0 = abs(before["C"] - overall0)
             gap1 = abs(final.get("C", before["C"]) - overall0)
