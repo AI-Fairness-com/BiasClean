@@ -2771,39 +2771,26 @@ class PreMitigationAuditor:
         }
 
     def _measure_fairness(self, df, target, feature_map) -> dict:
-        """v2.7's coefficient-of-variation disparity (lines 906-935)"""
+        """Disparity per feature: v3.11.0 (R7) measures it around the
+        overall rate, the same centre the correction targets, corrected for
+        sampling noise (_feature_disparity), instead of v2.7's CV around the
+        mean of the group rates."""
         per_feature = {}
 
         for feature, col in feature_map.items():
             if col not in df.columns:
                 continue
 
-            # Calculate group rates (v2.7 line 918: >=10 samples)
-            group_rates = {}
-            for group in df[col].dropna().unique():
-                group_data = df[df[col] == group]
-                if len(group_data) >= config.THRESHOLDS["min_group_calc"]:
-                    rate = group_data[target].mean()
-                    group_rates[str(group)] = rate
-
-            if len(group_rates) < 2:
+            m = _feature_disparity(df, col, target)  # v3.11.0 (R7)
+            if m["n_groups_measured"] < 2:
                 continue
-
-            # CV disparity (v2.7 lines 931-932)
-            rates = np.array(list(group_rates.values()))
-            mean_rate = np.mean(rates)
-
-            if mean_rate == 0:
-                cv = 0.0
-            else:
-                cv = np.std(rates) / mean_rate
-                cv = min(cv, 1.0)  # v2.7 cap
+            cv = m["disparity"]
 
             per_feature[feature] = {
                 "disparity": float(cv),
                 "weight": self.weights.get(feature, 0.05),
                 "weighted": cv * self.weights.get(feature, 0.05),
-                "n_groups": len(group_rates)
+                "n_groups": m["n_groups_measured"]
             }
 
         total_disparity = sum(f["weighted"] for f in per_feature.values())
