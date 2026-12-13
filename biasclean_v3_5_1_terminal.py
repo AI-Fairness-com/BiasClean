@@ -2688,6 +2688,11 @@ class BiasCleanConfig:
         # wrong, and suspiciously clean results deserve the same
         # scrutiny as suspiciously bad ones, not less.
         "suspiciously_uniform_disparity": 0.01,
+        # v3.11.0 (R7): bootstrap interval of each feature's disparity, and
+        # the share of it from groups of 10-49 rows that flags a feature
+        "bootstrap_reps": 1000,
+        "bootstrap_seed": 0,
+        "small_group_share": 0.5,
     }
 
     SVM_DEFAULT = False  # matches v2.7 line 2520: test_rebalancing_only = True
