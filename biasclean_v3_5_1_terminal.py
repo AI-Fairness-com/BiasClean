@@ -3097,9 +3097,11 @@ class HierarchicalMapper:
             "business": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    "SocioeconomicStatus": ["revenue", "profit", "turnover", "assets", "employees", "capital"],
-                    "Region": ["location", "jurisdiction", "market", "territory", "area", "zone"],
-                    "MigrationStatus": ["ownership", "origin", "international", "foreign", "domestic"]
+                    # v3.11.0 (R1): firm size (revenue, profit, turnover, assets,
+                    # employees, capital), sector terms (market, area) and market
+                    # reach (ownership, international, foreign, domestic) removed.
+                    "Region": ["location", "jurisdiction", "territory", "zone"],
+                    "MigrationStatus": ["origin"]
                 },
                 "exclusion_patterns": ["id", "name", "company_id", "business_id", "tax_id", "vat", "registration", "timestamp"]
             },
