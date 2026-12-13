@@ -24,10 +24,12 @@ Fields that do not exist in the baseline and that these tests define:
                               ci_high}, per_group, classifier, folds, seed}
                                                                (R11)
 
-Not yet covered (see the handover note): R5's positive control (a true
-crossing must raise a reversal) and R6 (fuse excludes one feature at a
-time) need a reversal that the redesigned correction should no longer
-produce, so they wait for the R4 prototype (decision A).
+R5's positive control (a true crossing must raise a reversal) and R6 (the
+fuse excludes one feature at a time) need a reversal that joint correction
+never produces by itself. Approved exception (13 Dec 2026): R5c calls the
+reversal check directly, and R6 runs the pipeline with the check replaced
+by a fixed stub, BiasCleanEngine._r5_violations(..., features=[...]) ->
+{feature: size of violation}.
 """
 
 import unittest
@@ -269,6 +271,60 @@ class R5_ReversalDefinition(unittest.TestCase):
         df, run = self._age_run([("X", 500, .2), ("W", 500, .47),
                                  ("Y", 500, .53), ("Z", 500, .8)], 5)
         self._assert_no_reversal(run)
+
+    def _check(self, before, after, **rule_inputs):
+        engine = bc.BiasCleanEngine(bc.DOMAIN_CONFIGS["justice"]["weights"])
+        try:
+            return engine._detect_reversal(before, after, "age_cat", "is_recid", **rule_inputs)
+        except TypeError:   # baseline signature: no corrected_groups / threshold
+            return engine._detect_reversal(before, after, "age_cat", "is_recid")
+
+    def test_R5c_corrected_group_crossing_is_a_reversal(self):
+        """Positive control (called directly; approved exception): Z starts
+        above the overall rate (51.7%), is corrected and ends below it, while
+        X stays lowest. Checked with resampled rows and with weights."""
+        before = _groups_df([("X", 500, .30), ("Y", 500, .50), ("Z", 500, .75)],
+                            "age_cat", 6)
+        rows_after = _groups_df([("X", 500, .35), ("Y", 500, .50), ("Z", 500, .40)],
+                                "age_cat", 6)
+        weighted_after = before.copy()
+        w = np.ones(len(before))
+        for g, rate0, rate1 in (("X", .30, .35), ("Z", .75, .40)):
+            m = (before["age_cat"] == g).values
+            pos = m & (before["is_recid"] == 1).values
+            w[pos] = rate1 / rate0
+            w[m & ~pos] = (1 - rate1) / (1 - rate0)
+        weighted_after["sample_weight"] = w
+        for label, after in (("resampled rows", rows_after), ("weights", weighted_after)):
+            with self.subTest(label):
+                check = self._check(before, after, corrected_groups=["X", "Z"], threshold=0.05)
+                self.assertTrue(bool(check and check.get("reversed")),
+                                "crossing of corrected group Z not reported: %s" % check)
+
+
+# ---------------------------------------------------------------------------
+# R6  Fuse excludes one feature at a time (D5)
+# ---------------------------------------------------------------------------
+
+class R6_FuseOneAtATime(unittest.TestCase):
+
+    def test_R6_only_the_largest_violation_is_excluded(self):
+        """Ethnicity and Age both flagged; excluding Ethnicity (the larger
+        violation) clears Age, so only Ethnicity is excluded. The reversal
+        check is a fixed stub (approved exception)."""
+        from unittest import mock
+
+        def stub(self, *args, **kwargs):
+            features = set(kwargs.get("features") or [])
+            if {"Ethnicity", "Age"} <= features:
+                return {"Ethnicity": 0.10, "Age": 0.05}
+            return {}
+
+        with mock.patch.object(bc.BiasCleanEngine, "_r5_violations", stub, create=True):
+            run = run_pipeline(_linked_race_age(4), "justice", "is_recid")
+        excluded = [e["feature"] for e in
+                    (run.audit.get("rebalance_gate") or {}).get("excluded_features") or []]
+        self.assertEqual(excluded, ["Ethnicity"])
 
 
 # ---------------------------------------------------------------------------
