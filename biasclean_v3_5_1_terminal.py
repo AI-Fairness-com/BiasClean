@@ -9945,7 +9945,8 @@ def run_interactive_pipeline():
     results = pipeline.process_dataset(
         df=df,
         target_column=target_column,
-        auto_approve_threshold=threshold
+        auto_approve_threshold=threshold,
+        confirmed_mappings=confirmed_mappings
     )
 
     return results
