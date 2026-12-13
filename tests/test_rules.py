@@ -456,7 +456,7 @@ class R11_Utility(unittest.TestCase):
             "x_score": np.round(x, 3),
             "is_recid": binary_outcome(rng, 1 / (1 + np.exp(-logit))),
         })
-        run = run_pipeline(df, "justice", "is_recid")
+        run = run_pipeline(df, "justice", "is_recid", utility_predictors=["x_score"])
         scores = run.audit.get("bias_scores") or {}
         u = run.audit.get("utility")
         with self.subTest("utility block reported"):
