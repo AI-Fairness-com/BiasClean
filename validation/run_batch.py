@@ -36,7 +36,7 @@ import time
 import traceback
 from datetime import datetime
 
-RUNNER_VERSION = "1.0.0"
+RUNNER_VERSION = "1.1.0"  # 1.1.0: R11 predictors and AUC columns
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
