@@ -7009,9 +7009,15 @@ class UniversalBiasClean:
 
     def process_dataset(self, file_path: str = None, df: pd.DataFrame = None,
                        target_column: Optional[str] = None,
-                       auto_approve_threshold: float = 0.80) -> Dict[str, Any]:
+                       auto_approve_threshold: float = 0.80,
+                       confirmed_mappings: Optional[List[str]] = None) -> Dict[str, Any]:
         """
         Complete pipeline execution with v3.0 audit-first enhancement
+
+        v3.11.0 (R1, decision B): confirmed_mappings lists the domain-tier
+        columns the user has confirmed as protected attributes. Any other
+        domain-tier match is left unmapped and recorded in audit_trail.json
+        under "pending_confirmation".
 
         Args:
             file_path: Path to CSV file (optional if df provided)
