@@ -4185,13 +4185,14 @@ class BiasCleanEngine:
         total_added = 0
         excluded_small_groups = []
         regulator_capped = []
+        corrected_groups = []  # v3.11.0 (R8): groups this pass corrects
 
         for group, stats in group_stats.iterrows():
             group_mean = stats["mean"]
             group_size = stats["count"]
 
             disparate = abs(group_mean - overall_mean) > disparity_threshold
-            if disparate and group_size <= min_group_size:
+            if disparate and group_size < min_group_size:  # v3.11.0 (R3): n = 50 is corrected
                 excluded_small_groups.append({
                     "feature": feature_name, "column": column, "group": str(group),
                     "size": int(group_size), "floor": min_group_size,
@@ -4201,7 +4202,8 @@ class BiasCleanEngine:
                 continue
 
             # Use weight-adjusted thresholds
-            if disparate and group_size > min_group_size:
+            if disparate and group_size >= min_group_size:
+                corrected_groups.append(str(group))
                 group_mask = df[column] == group
 
                 if group_mean > overall_mean:  # High outcome group
@@ -4318,6 +4320,7 @@ class BiasCleanEngine:
             # "is a residual reversal big enough to be an actionable
             # regulator failure, or just near-parity rounding noise".
             "disparity_threshold": disparity_threshold,
+            "corrected_groups": corrected_groups,  # v3.11.0 (R8)
         })
 
         return df_balanced
@@ -4374,6 +4377,7 @@ class BiasCleanEngine:
 
         total_removed = total_added = 0
         excluded_small_groups = []
+        corrected_groups = []  # v3.11.0 (R8): groups this pass corrects
         regulator_capped = []
 
         for group, stats in group_stats.iterrows():
@@ -4381,7 +4385,7 @@ class BiasCleanEngine:
             disparate = abs(group_mean - overall_mean) > disparity_threshold
             if not disparate:
                 continue
-            if group_size <= min_group_size:
+            if group_size < min_group_size:  # v3.11.0 (R3): n = 50 is corrected
                 excluded_small_groups.append({
                     "feature": feature_name, "column": column, "group": str(group),
                     "size": int(group_size), "floor": min_group_size,
@@ -4406,6 +4410,7 @@ class BiasCleanEngine:
                     )
                 continue
 
+            corrected_groups.append(str(group))  # v3.11.0 (R8)
             p_g = group_size / n_total
             group_mask = df[column] == group
 
@@ -4503,6 +4508,7 @@ class BiasCleanEngine:
             "excluded_small_groups": excluded_small_groups,
             "regulator_capped": regulator_capped,
             "disparity_threshold": disparity_threshold,
+            "corrected_groups": corrected_groups,  # v3.11.0 (R8)
         })
 
         return df_balanced
@@ -5060,6 +5066,24 @@ class ReportGenerator:
             if not rates_before or len(rates_before) < 2:
                 continue
             rates_after = group_rates_final.get(feature, {})
+            # v3.11.0 (R8): the headline compares correctable groups only
+            # (50 or more rows); smaller groups are listed in the report's
+            # "Groups not corrected, and why" section instead.
+            table = (results.get("group_tables") or {}).get(feature)
+            if table:
+                keep = {g["group"] for g in table if g.get("class") == "correctable"}
+                rates_before = {k: v for k, v in rates_before.items() if k in keep}
+                rates_after = {k: v for k, v in rates_after.items() if k in keep}
+            if len(rates_before) < 2:
+                findings.append({
+                    "feature": self._humanize(feature),
+                    "column": feature_map[feature],
+                    "no_correctable_pair": True,
+                    "gap_after": None,
+                    "significant": feature_tests.get(feature, {}).get("significant_bias", False),
+                    "weight": weights.get(feature, 0.05),
+                })
+                continue
             hi_group, hi_rate = max(rates_before.items(), key=lambda x: x[1])
             lo_group, lo_rate = min(rates_before.items(), key=lambda x: x[1])
             gap_before = (hi_rate - lo_rate) * 100
@@ -5353,7 +5377,13 @@ class ReportGenerator:
                 gap_after_txt = f" After rebalancing, that gap {direction} <strong>{f['gap_after']:.1f} percentage points</strong>."
             sig_txt = ("This gap was unlikely to be due to chance." if f["significant"]
                        else "This gap could plausibly be due to chance alone.")
-            if f.get("no_variation"):
+            if f.get("no_correctable_pair"):
+                # v3.11.0 (R8): headline compares groups of 50+ rows only
+                comparison_txt = (
+                    "Fewer than two groups have 50 or more rows, so no headline "
+                    "comparison is made. See <strong>Groups not corrected, and why</strong>."
+                )
+            elif f.get("no_variation"):
                 # v3.6.6: every group tied at the exact same rate -- state
                 # that plainly instead of comparing a group to itself
                 # (see the "no_variation" comment in _plain_feature_findings
@@ -5377,6 +5407,26 @@ class ReportGenerator:
             """
         if not findings_html:
             findings_html = "<p>No protected-feature comparisons were available to summarize.</p>"
+
+        # v3.11.0 (R8): every group not corrected, with its size and reason
+        not_corrected_rows = ""
+        for feature, table in (results.get("group_tables") or {}).items():
+            for g in table:
+                if g.get("corrected"):
+                    continue
+                not_corrected_rows += (f"<tr><td>{self._humanize(feature)}</td><td>{g['group']}</td>"
+                                       f"<td>{g['n']:,}</td><td>{g['reason']}</td></tr>")
+        not_corrected_html = ""
+        if not_corrected_rows:
+            not_corrected_html = f"""
+                <div class="section" style="page-break-inside: auto;">
+                    <h2>Groups not corrected, and why</h2>
+                    <p class="muted">Groups of 50 or more rows can be corrected. Groups of 10 to 49 rows
+                    are measured but never corrected; groups under 10 rows are too small to measure.</p>
+                    <table><tr><th>Feature</th><th>Group</th><th>Rows</th><th>Reason</th></tr>
+                    {not_corrected_rows}</table>
+                </div>
+            """
 
         charts_html = ""
         for title, b64 in charts.items():
@@ -5528,6 +5578,8 @@ class ReportGenerator:
         <h2>What we found, in plain terms</h2>
         {findings_html}
     </div>
+
+    {not_corrected_html}
 
     {f'<div class="section">{charts_html}</div>' if charts_html else ''}
 
@@ -6873,6 +6925,8 @@ class UniversalBiasClean:
             "features": {feature: {"column": col} for feature, col in feature_map.items()},
             "deployment_info": {"deployment_decision": audit_results.get("recommendation", {})},
             "group_rates_final": {},
+            # v3.11.0 (R8): every group listed, none corrected
+            "group_tables": self._build_group_tables(feature_map, target, None, None),
             "feature_interactions": {},
             "dataset_info": {
                 "records": len(self.original_df),
@@ -8495,9 +8549,84 @@ class UniversalBiasClean:
             results["group_rates_final"] = self._compute_group_rates(self.corrected_df, feature_map, effective_target_column)
         else:
             results["group_rates_final"] = {}
+        # v3.11.0 (R8): one table per feature, shared by the report and audit_trail.json
+        results["group_tables"] = self._build_group_tables(
+            feature_map, target_column, effective_target_column, diagnostic_results)
         results["feature_interactions"] = self._compute_feature_interactions(diagnostic_results, validation)
 
         return results
+
+    def _build_group_tables(self, feature_map: Dict, target_column: str,
+                            final_target_column: Optional[str],
+                            diagnostic_results: Optional[Dict]) -> Dict[str, List[Dict[str, Any]]]:
+        """v3.11.0 (R3, R8): one entry per group of every mapped feature,
+        built from the data rather than the rebalance log, so it survives
+        a fuse exclusion. Sizes and initial rates come from the original
+        data, final rates from the corrected data. Classes (R3, decision E):
+          correctable    50 rows or more
+          measured_only  10 to 49 rows: rate reported, never corrected
+          too_small      under 10 rows: named, no rate
+          missing        blank values, not a group
+        corrected is True only for a group that the correction method
+        itself corrected in the final attempt (its log's corrected_groups),
+        so the record states what was done, not what should have been."""
+        floor = config.THRESHOLDS["min_samples_per_group"]
+        min_calc = config.THRESHOLDS["min_group_calc"]
+        df0, df1 = self.original_df, self.corrected_df
+        diagnostic_results = diagnostic_results or {}
+        mitigation_ran = bool(diagnostic_results.get("requires_mitigation"))
+        tests = diagnostic_results.get("feature_tests", {}) or {}
+        excluded = {e.get("feature") for e in
+                    ((getattr(self, "rebalance_gate", {}) or {}).get("excluded_features") or [])}
+        log = {e.get("feature"): e for e in (getattr(self, "rebalance_log", []) or [])}
+        if df0 is None or target_column not in df0.columns:
+            return {}
+        has_final = (df1 is not None and final_target_column is not None
+                     and final_target_column in df1.columns)
+        tables = {}
+        for feature, column in feature_map.items():
+            if column not in df0.columns:
+                continue
+            counts = df0[column].value_counts(dropna=True)
+            groups = sorted(((g, int(n)) for g, n in counts.items() if n > 0),
+                            key=lambda x: (-x[1], str(x[0])))
+            rows = []
+            for group, n in groups:
+                rate0 = rate1 = None
+                corrected = False
+                if n < min_calc:
+                    cls, reason = "too_small", f"too small to measure (under {min_calc} rows)"
+                else:
+                    rate0 = float(df0.loc[df0[column] == group, target_column].mean())
+                    if has_final and column in df1.columns:
+                        sub = df1.loc[df1[column] == group, final_target_column]
+                        rate1 = float(sub.mean()) if len(sub) else None
+                    if n < floor:
+                        cls, reason = "measured_only", f"below floor ({min_calc}-{floor - 1} rows)"
+                    else:
+                        cls = "correctable"
+                        if not mitigation_ran:
+                            reason = "no mitigation run"
+                        elif not tests.get(feature, {}).get("significant_bias", False):
+                            reason = "feature not significant"
+                        elif feature in excluded:
+                            reason = "feature excluded by fuse"
+                        elif feature not in log:
+                            reason = "no mitigation run"
+                        elif str(group) in (log[feature].get("corrected_groups") or []):
+                            corrected, reason = True, "corrected"
+                        else:
+                            reason = "within threshold when its feature was corrected"
+                rows.append({"group": str(group), "n": n, "rate_initial": rate0,
+                             "rate_final": rate1, "class": cls,
+                             "corrected": corrected, "reason": reason})
+            n_missing = int(df0[column].isna().sum())
+            if n_missing:
+                rows.append({"group": "(missing)", "n": n_missing, "rate_initial": None,
+                             "rate_final": None, "class": "missing",
+                             "corrected": False, "reason": "missing value (not a group)"})
+            tables[feature] = rows
+        return tables
 
     def _compute_group_rates(self, df: pd.DataFrame, feature_map: Dict, target_column: str) -> Dict:
         """Outcome rate per group for each mapped protected feature."""
@@ -8655,6 +8784,8 @@ class UniversalBiasClean:
                 "improvement_pct": fairness_improvement.get(feature),
                 "group_rates_initial": diagnostics.get("group_rates_initial", {}).get(feature),
                 "group_rates_final": self.results.get("group_rates_final", {}).get(feature),
+                # v3.11.0 (R3, R8): every group with its class and reason
+                "groups": (self.results.get("group_tables") or {}).get(feature, []),
                 # PHASE 3.5, Workstream C: disparity_initial/disparity_final
                 # above are BiasClean's long-standing coefficient-of-
                 # variation figure -- an average across all groups. That
@@ -8717,6 +8848,9 @@ class UniversalBiasClean:
                 "final": diagnostics.get("final_bias_score", 0),
             },
             "audit": self.audit_results["recommendation"] if hasattr(self, 'audit_results') else None,
+            # v3.11.0 (R8): the audit's list of small and disadvantaged groups
+            "audit_vulnerable_groups": (self.audit_results.get("vulnerable_subgroups")
+                                        if hasattr(self, 'audit_results') else None),
             "deployment_decision": self.results.get("deployment_info", {}).get("deployment_decision"),
             "features": features_merged,
             "feature_interactions": self.results.get("feature_interactions", {}),
