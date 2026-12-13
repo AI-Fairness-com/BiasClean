@@ -149,10 +149,14 @@ def worker_main(job_path):
             mode=job["mode"],
             enable_svm=bool(job["svm"]),
         )
+        kwargs = {}
+        if job.get("confirm"):  # v3.11.0 R1: fixed answers to the Y/N confirmations
+            kwargs["confirmed_mappings"] = list(job["confirm"])
         pipeline.process_dataset(
             file_path=job["file"],
             target_column=job["target"],
             auto_approve_threshold=float(job["threshold"]),
+            **kwargs
         )
         status["status"] = "ok"
     except BaseException as e:  # record everything, including SystemExit
