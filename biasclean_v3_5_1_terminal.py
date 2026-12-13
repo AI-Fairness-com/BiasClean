@@ -2462,6 +2462,156 @@ def _group_rates(df: pd.DataFrame, column: str, target_column: str) -> pd.Series
     return df.groupby(column)[target_column].mean()
 
 
+def _disparity_strata(df: pd.DataFrame, column: str, target_column: str):
+    """v3.11.0 (R7): per-row arrays for the disparity estimator. Every value
+    of the column is a stratum, blank values included, because all rows
+    feed the overall rate; rows with no outcome are left out. Returns
+    (codes, y, w, sizes, measurable) or None; measurable is False for the
+    blank-value stratum, which is never a group."""
+    if column not in df.columns or target_column not in df.columns:
+        return None
+    y = df[target_column].to_numpy(dtype=float)
+    keep = ~np.isnan(y)
+    codes, labels = pd.factorize(df[column], use_na_sentinel=False)
+    w = (df[WEIGHT_COLUMN].to_numpy(dtype=float) if WEIGHT_COLUMN in df.columns
+         else np.ones(len(df)))
+    codes, y, w = codes[keep], y[keep], w[keep]
+    if len(y) == 0:
+        return None
+    measurable = np.array([not pd.isna(v) for v in labels], dtype=bool)
+    sizes = np.bincount(codes, minlength=len(labels))
+    return codes, y, w, sizes, measurable
+
+
+def _disparity_terms(n, sy, syy, W, swy, sw2, measured, centre, double=False):
+    """v3.11.0 (R7): the corrected disparity from per-stratum sums.
+
+    Arrays are (..., H) over the H strata: n rows, sy = sum y, syy = sum y^2
+    (unweighted), W = sum w, swy = sum w*y, sw2 = sum w^2. measured marks
+    the groups of 10 or more rows; centre is the overall rate p.
+    r_g - p = sum_i c_i y_i with c_i = w_i/W_g (rows of g) - 1/N, so
+      v_g = s_g^2 (sum w^2 / W_g^2 - 2/N) + sum_h n_h s_h^2 / N^2,
+    s_h^2 the unbiased variance of y in stratum h; unweighted this is
+    sigma_g^2 (1 - 2 s_g) + sum_h s_h^2 sigma_h^2. double=True is the
+    bootstrap's double correction (Lum, Zhang and Bower 2022, section
+    5.3): each s_h^2 times (2 - 1/n_h). Returns (Q, dev2, v), Q truncated
+    at 0 as in their equation 2."""
+    N = n.sum()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        s2 = np.where(n > 1, (syy - sy ** 2 / np.maximum(n, 1)) / np.maximum(n - 1, 1), 0.0)
+        if double:
+            s2 = s2 * (2.0 - 1.0 / np.maximum(n, 1))
+        T = (n * s2).sum(axis=-1, keepdims=True) / N ** 2
+        r = swy / W
+        v = s2 * (sw2 / W ** 2 - 2.0 / N) + T
+        dev2 = (r - np.asarray(centre)[..., None]) ** 2
+    dev2, v = dev2[..., measured], v[..., measured]
+    Q = np.maximum(0.0, np.nanmean(dev2 - v, axis=-1))
+    return Q, dev2, v
+
+
+def _feature_disparity(df: pd.DataFrame, column: str, target_column: str,
+                       reference_rate: Optional[float] = None) -> Dict:
+    """v3.11.0 (R7): one feature's disparity around the overall rate -- the
+    same centre the correction targets -- corrected for sampling noise
+    (Lum, Zhang and Bower 2022, eq. 2; Cochran 1954):
+
+    disparity = min( sqrt( max(0, mean over measured groups of
+                              [(r_g - p)^2 - v_g]) ) / p , 1 )
+
+    measured groups: 10 rows or more; r_g: the group's rate (weighted when
+    WEIGHT_COLUMN is present, the weights taken as fixed); p: reference_rate
+    (the run's overall rate of the original data), or this data's own
+    overall rate when not given; v_g: the sampling variance of r_g - p,
+    including p's own (_disparity_terms). Groups count equally. 0.0 when
+    fewer than 2 groups are measured or p = 0. small_group_share: the part
+    of the corrected sum, per group max(0, (r_g - p)^2 - v_g), from groups
+    of 10-49 rows; above config 'small_group_share' the feature is flagged
+    small_group_dominated."""
+    out = {"disparity": 0.0, "reference_rate": None, "n_groups_measured": 0,
+           "smallest_group_n": None, "small_group_share": None,
+           "small_group_dominated": False}
+    try:
+        st = _disparity_strata(df, column, target_column)
+        if st is None:
+            return out
+        codes, y, w, sizes, measurable = st
+        p_rows = float(y.mean())
+        p = p_rows if reference_rate is None else float(reference_rate)
+        out["reference_rate"] = p
+        measured = measurable & (sizes >= config.THRESHOLDS["min_group_calc"])
+        out["n_groups_measured"] = int(measured.sum())
+        out["smallest_group_n"] = int(sizes[measured].min()) if measured.any() else None
+        if measured.sum() < 2 or not p > 0:
+            return out
+        H = len(sizes)
+        sums = [np.bincount(codes, weights=a, minlength=H).astype(float)
+                for a in (y, y * y, w, w * y, w * w)]
+        Q, dev2, v = _disparity_terms(sizes.astype(float), *sums, measured, p)
+        out["disparity"] = float(min(np.sqrt(Q) / p, 1.0))
+        terms = np.maximum(0.0, dev2 - v)
+        total = float(np.nansum(terms))
+        small = sizes[measured] < config.THRESHOLDS["min_samples_per_group"]
+        share = float(np.nansum(terms[small])) / total if total > 0 else 0.0
+        out["small_group_share"] = share
+        out["small_group_dominated"] = bool(share > config.THRESHOLDS["small_group_share"])
+        return out
+    except Exception:
+        return out
+
+
+def _disparity_ci(df: pd.DataFrame, column: str, target_column: str,
+                  reference_rate: float, level: float = 0.95) -> Optional[List[float]]:
+    """v3.11.0 (R7): percentile bootstrap interval of the disparity, using
+    the double-corrected estimator (Lum, Zhang and Bower 2022, section 5.3).
+    Rows are resampled within every stratum (blank values and small groups
+    included), so group sizes stay fixed, and each row keeps its weight;
+    the overall rate is recomputed in each resample (shifted by any gap
+    between reference_rate and this data's own overall rate). Fixed seed
+    and number of resamples (config 'bootstrap_seed', 'bootstrap_reps').
+    None when the disparity is not defined."""
+    try:
+        st = _disparity_strata(df, column, target_column)
+        if st is None:
+            return None
+        codes, y, w, sizes, measurable = st
+        offset = float(reference_rate) - float(y.mean())
+        measured = measurable & (sizes >= config.THRESHOLDS["min_group_calc"])
+        if measured.sum() < 2:
+            return None
+        reps = int(config.THRESHOLDS["bootstrap_reps"])
+        rng = np.random.default_rng(config.THRESHOLDS["bootstrap_seed"])
+        H = len(sizes)
+        sums = np.zeros((5, reps, H))
+        for h in range(H):
+            idx_h = np.flatnonzero(codes == h)
+            n = len(idx_h)
+            if n == 0:
+                continue
+            yh, wh = y[idx_h], w[idx_h]
+            step = max(1, 2000000 // n)
+            for start in range(0, reps, step):
+                stop = min(reps, start + step)
+                pick = rng.integers(0, n, size=(stop - start, n))
+                yb, wb = yh[pick], wh[pick]
+                sums[0, start:stop, h] = yb.sum(axis=1)
+                sums[1, start:stop, h] = (yb * yb).sum(axis=1)
+                sums[2, start:stop, h] = wb.sum(axis=1)
+                sums[3, start:stop, h] = (wb * yb).sum(axis=1)
+                sums[4, start:stop, h] = (wb * wb).sum(axis=1)
+        centre = sums[0].sum(axis=1) / sizes.sum() + offset
+        Q, _, _ = _disparity_terms(sizes.astype(float), *sums, measured, centre, double=True)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            d = np.minimum(np.sqrt(Q) / centre, 1.0)
+        d = d[np.isfinite(d)]
+        if len(d) == 0:
+            return None
+        tail = (1.0 - level) / 2.0 * 100.0
+        return [float(np.percentile(d, tail)), float(np.percentile(d, 100.0 - tail))]
+    except Exception:
+        return None
+
+
 # ============================================================================
 # JSON SERIALIZATION HELPER
 # ============================================================================
