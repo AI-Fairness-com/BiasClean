@@ -2432,6 +2432,37 @@ def _check_target_coverage(non_null: pd.Series, column: str) -> None:
 
 
 # ============================================================================
+# SAMPLE WEIGHTS (v3.11.0, R4)
+# ============================================================================
+
+# v3.11.0 (R4): the joint correction keeps every original row and stores its
+# result as one weight per row in this column of the corrected data. Every
+# rate computed on the corrected data is a weighted rate when it is present.
+WEIGHT_COLUMN = "sample_weight"
+
+
+def _wmean(sub: pd.DataFrame, target_column: str) -> float:
+    """Outcome rate of a slice of rows: weighted by WEIGHT_COLUMN when the
+    data carries it, otherwise the plain mean."""
+    if WEIGHT_COLUMN in sub.columns:
+        w = sub[WEIGHT_COLUMN].to_numpy(dtype=float)
+        total = w.sum()
+        if total <= 0:
+            return float("nan")
+        return float(np.dot(w, sub[target_column].to_numpy(dtype=float)) / total)
+    return sub[target_column].mean()
+
+
+def _group_rates(df: pd.DataFrame, column: str, target_column: str) -> pd.Series:
+    """Outcome rate per group of one column, weighted when WEIGHT_COLUMN is present."""
+    if WEIGHT_COLUMN in df.columns:
+        w = df[WEIGHT_COLUMN].astype(float)
+        num = (w * df[target_column].astype(float)).groupby(df[column]).sum()
+        return num / w.groupby(df[column]).sum()
+    return df.groupby(column)[target_column].mean()
+
+
+# ============================================================================
 # JSON SERIALIZATION HELPER
 # ============================================================================
 
@@ -3706,7 +3737,7 @@ class BiasCleanEngine:
                     continue
                 group_data = df[df[column] == group]
                 if len(group_data) >= 10:
-                    rate = group_data[target_column].mean()
+                    rate = _wmean(group_data, target_column)  # v3.11.0 (R4): weighted
                     group_rates[str(group)] = rate
 
             if len(group_rates) < 2:
@@ -3747,6 +3778,12 @@ class BiasCleanEngine:
         AIF360/Aequitas benchmark."""
         if not diagnostic_results.get("requires_mitigation", False):
             return df.copy()
+
+        # v3.11.0 (R4): joint correction (default); the resampling methods
+        # below are kept as legacy options to reproduce earlier results.
+        self.weight_summary = None
+        if rebalance_method == "entropy_balancing":
+            return self._transform_joint(df, diagnostic_results)
 
         df_optimized = df.copy()
         df_optimized["_biasclean_row_uid"] = range(len(df_optimized))
@@ -3963,6 +4000,214 @@ class BiasCleanEngine:
 
         return df_optimized.drop(columns=["_biasclean_row_uid"], errors="ignore")
 
+    # v3.11.0 (R4): 0.5 rate points, the tolerance in the R4 rule; and the
+    # solver's convergence bar (sizes within 0.001%, rates within 0.001
+    # points of their bounds).
+    R4_TOLERANCE = 0.005
+    R4_SOLVER_RESIDUAL = 1e-5
+
+    def _transform_joint(self, df: pd.DataFrame, diagnostic_results: Dict) -> pd.DataFrame:
+        """v3.11.0 (R4, R5, R6): correct all significant features in one step.
+
+        R4: _solve_joint_weights finds one weight per row; no row is added
+        or removed, and the result is the original rows plus WEIGHT_COLUMN.
+        The groups to correct are fixed from the original data before
+        solving: the feature is significant, the group has 50 or more rows
+        (R3), and its rate is further from the overall rate than the
+        feature's disparity threshold 0.08 * (1.5 - weight / max weight)
+        (unchanged from v3.10.10).
+        R5: _r5_violations checks every corrected feature.
+        R6: if no solution exists, or R5 fires, ONE feature is excluded --
+        the one with the largest violation -- and the problem is solved
+        again. An excluded feature's groups stay bound by the 'no further,
+        same side' rule, so its rates cannot drift (D5). Every exclusion is
+        recorded in rebalance_excluded_features."""
+        target = self._target_column or diagnostic_results.get("target_column_used")
+        floor = config.THRESHOLDS["min_samples_per_group"]
+        overall = float(df[target].mean())
+        max_w = max(self.domain_weights.values()) if self.domain_weights else 0.25
+        features = {f: c for f, c in self._feature_map.items() if c in df.columns}
+        tests = diagnostic_results.get("feature_tests", {}) or {}
+        thresholds = {f: 0.08 * (1.5 - self.domain_weights.get(f, 0.05) / max_w) for f in features}
+        significant = sorted((f for f in features if tests.get(f, {}).get("significant_bias", False)),
+                             key=lambda f: -self.domain_weights.get(f, 0.05))
+        to_correct, small = {}, {}
+        for f in significant:
+            stats = df.groupby(features[f])[target].agg(["mean", "count"])
+            to_correct[f] = [str(g) for g, s in stats.iterrows()
+                             if s["count"] >= floor and abs(s["mean"] - overall) > thresholds[f]]
+            small[f] = [{"feature": f, "column": features[f], "group": str(g),
+                         "size": int(s["count"]), "floor": floor,
+                         "reason": "disparate but below the 50-row floor -- measured, not corrected (R3)"}
+                        for g, s in stats.iterrows()
+                        if s["count"] < floor and abs(s["mean"] - overall) > thresholds[f]]
+
+        logger.info(f"\n   JOINT CORRECTION (entropy balancing, R4): {len(significant)} feature(s)")
+        self.rebalance_excluded_features = []
+        included = list(significant)
+        sol = None
+        while True:
+            corrected = {f: to_correct[f] for f in included}
+            sol = self._solve_joint_weights(df, target, features, corrected, overall)
+            if not sol["converged"] and included:
+                blocking = max(included, key=lambda f: sol["violation_by_feature"].get(f, 0.0))
+                logger.warning(f"\n   ⛔ R4: no weights meet the rules with '{blocking}' corrected "
+                               f"(residual {sol['residual']:.2e}) -- leaving it uncorrected.")
+                self.rebalance_excluded_features.append({
+                    "feature": blocking,
+                    "reason": "no weights meet the R4 rules with this feature corrected "
+                              "(blocking feature); left uncorrected",
+                    "violation": float(sol["violation_by_feature"].get(blocking, 0.0)),
+                })
+                included.remove(blocking)
+                continue
+            df_after = df.copy()
+            df_after[WEIGHT_COLUMN] = sol["weights"]
+            violations = self._r5_violations(df, df_after, target, features=list(included),
+                                             corrected_groups=corrected, thresholds=thresholds)
+            if not violations:
+                break
+            worst = max(violations, key=violations.get)
+            logger.warning(f"\n   ⛔ R6 FUSE: '{worst}' has the largest reversal "
+                           f"({violations[worst]:.4f}) -- excluding it and solving again.")
+            self.rebalance_excluded_features.append({
+                "feature": worst,
+                "reason": "excluded by the fuse (R6): largest actionable reversal (R5); "
+                          "its groups stay within the no-further, same-side limits",
+                "violation": float(violations[worst]),
+            })
+            included.remove(worst)
+
+        self.rebalance_log = [{
+            "feature": f, "column": features[f], "method": "entropy_balancing",
+            "total_removed": 0, "total_added": 0,
+            "excluded_small_groups": small[f], "regulator_capped": [],
+            "disparity_threshold": thresholds[f],
+            "corrected_groups": to_correct[f],
+        } for f in included]
+        self.reversal_checks = {
+            f: self._detect_reversal(df, df_after, features[f], target,
+                                     corrected_groups=(to_correct[f] if f in included else []),
+                                     threshold=thresholds[f])
+            for f in significant
+        }
+        for entry in self.rebalance_excluded_features:
+            f = entry["feature"]
+            check = self.reversal_checks.get(f) or {}
+            entry["disadvantaged_before"] = check.get("disadvantaged_before")
+            entry["disadvantaged_after"] = check.get("disadvantaged_after")
+            r0 = _group_rates(df, features[f], target)
+            r1 = _group_rates(df_after, features[f], target)
+            moved_away = [(abs(r1[g] - overall) - abs(r0[g] - overall)) for g in r0.index]
+            crossed = [str(g) for g in r0.index
+                       if np.sign(r0[g] - overall) * (overall - r1[g]) > self.R4_TOLERANCE]
+            entry["post_exclusion_drift"] = {
+                "max_move_away_from_overall": float(max(moved_away)) if moved_away else 0.0,
+                "groups_crossed_overall_rate": crossed,
+            }
+
+        w = df_after[WEIGHT_COLUMN].to_numpy(dtype=float)
+        self.weight_summary = {
+            "method": "entropy_balancing",
+            "rows": int(len(w)),
+            "min": float(w.min()), "max": float(w.max()), "mean": float(w.mean()),
+            "effective_n": float(w.sum() ** 2 / (w ** 2).sum()),
+            "tolerance": self.R4_TOLERANCE,
+            "solver_residual": float(sol["residual"]),
+            "corrected_features": list(included),
+        }
+        logger.info(f"   • Weights: {w.min():.3f} to {w.max():.3f}; effective sample size "
+                    f"{self.weight_summary['effective_n']:,.0f} of {len(w):,} rows")
+        return df_after
+
+    def _solve_joint_weights(self, df: pd.DataFrame, target: str, features: Dict[str, str],
+                             corrected: Dict[str, List[str]], overall: float) -> Dict[str, Any]:
+        """v3.11.0 (R4): one weight per row, the weights closest to 1
+        (minimum Kullback-Leibler divergence; entropy balancing, Hainmueller
+        2012) such that, for every mapped feature at once:
+          - every group keeps its size (its weights sum to its row count);
+          - a group listed in `corrected` ends within 0.5 points short of
+            the overall rate, and never past it;
+          - every other group ends no further from the overall rate than it
+            started, and not on the other side of it, beyond 0.5 points.
+        Missing values form their own group. Rows with the same groups and
+        outcome get the same weight, so the problem is solved on those
+        patterns, through its convex dual with L-BFGS-B, on proportions
+        (counts / N) for numerical scale. Returns {weights (per row),
+        converged, residual, violation_by_feature}."""
+        from scipy.optimize import minimize
+        tol = self.R4_TOLERANCE
+        known = df[target].notna().to_numpy()
+        keys = pd.DataFrame(index=df.index)
+        for f, c in features.items():
+            keys[f] = df[c].astype(object).where(df[c].notna(), "__missing__").astype(str)
+        keys["_y"] = df[target].fillna(0).astype(int)
+        keys = keys[known]
+        grouped = keys.groupby(list(keys.columns), sort=True)
+        pattern_of_row = grouped.ngroup().to_numpy()
+        patterns = grouped.size().reset_index(name="_count")
+        c = patterns["_count"].to_numpy(dtype=float)
+        c = c / c.sum()
+        y = patterns["_y"].to_numpy(dtype=float)
+
+        rows, lo, hi, owner = [], [], [], []
+        for f in features:
+            values = patterns[f].to_numpy()
+            fixed = set(corrected.get(f, []))
+            for g in sorted(set(values)):
+                m = (values == g).astype(float)
+                share = float(m @ c)
+                r = float((m * y) @ c) / share
+                if g in fixed:
+                    low, high = (overall - tol, overall) if r < overall else (overall, overall + tol)
+                elif r < overall:
+                    low, high = r - tol, overall + tol
+                elif r > overall:
+                    low, high = overall - tol, r + tol
+                else:
+                    low, high = overall - tol, overall + tol
+                rows.append(m)
+                lo.append(max(low, 0.0))
+                hi.append(min(high, 1.0))
+                owner.append(f)
+        M = np.array(rows)
+        lo, hi = np.array(lo), np.array(hi)
+        n_k = M @ c
+        K = len(owner)
+        A_lo = M * y[None, :] - lo[:, None] * M
+        A_hi = hi[:, None] * M - M * y[None, :]
+
+        def pattern_weights(z):
+            return np.exp(np.clip(M.T @ z[:K] + A_lo.T @ z[K:2 * K] + A_hi.T @ z[2 * K:], -50, 50))
+
+        def neg_dual(z):
+            x = c * pattern_weights(z)
+            value = x.sum() - z[:K] @ n_k
+            grad = np.concatenate([M @ x - n_k, A_lo @ x, A_hi @ x])
+            return value, grad
+
+        bounds = [(None, None)] * K + [(0, None)] * (2 * K)
+        z = np.zeros(3 * K)
+        for _ in range(3):      # warm restarts polish the last digits
+            res = minimize(neg_dual, z, jac=True, method="L-BFGS-B", bounds=bounds,
+                           options={"maxiter": 20000, "maxfun": 40000,
+                                    "ftol": 1e-15, "gtol": 1e-12})
+            z = res.x
+        w = pattern_weights(z)
+        x = c * w
+        size = M @ x
+        rate = (M @ (x * y)) / np.where(size > 0, size, 1.0)
+        per_group = np.maximum(np.abs(size - n_k) / n_k,
+                               np.maximum(lo - rate, rate - hi).clip(min=0.0))
+        violation_by_feature = {}
+        for k, f in enumerate(owner):
+            violation_by_feature[f] = max(violation_by_feature.get(f, 0.0), float(per_group[k]))
+        residual = float(per_group.max()) if K else 0.0
+        row_weights = np.ones(len(df))
+        row_weights[known] = w[pattern_of_row]
+        return {"weights": row_weights, "converged": residual < self.R4_SOLVER_RESIDUAL,
+                "residual": residual, "violation_by_feature": violation_by_feature}
+
     def _rank_by_boundary_distance(self, df: pd.DataFrame, target: str,
                                    exclude_cols: List[str]) -> Optional[pd.Series]:
         """Preferential Sampling's ranker (Kamiran & Calders, KAIS 2012):
@@ -4018,7 +4263,9 @@ class BiasCleanEngine:
 
     def _detect_reversal(self, df_before: pd.DataFrame, df_after: pd.DataFrame,
                         column: str, target: str, min_group_calc: int = 10,
-                        target_before: Optional[str] = None) -> Optional[Dict]:
+                        target_before: Optional[str] = None,
+                        corrected_groups: Optional[List[str]] = None,
+                        threshold: Optional[float] = None) -> Optional[Dict]:
         """Did the SAME group stay disadvantaged (lowest outcome rate)
         before and after mitigation, or did it flip to a different group?
         A magnitude-only disparity check (max rate - min rate) cannot
@@ -4043,6 +4290,13 @@ class BiasCleanEngine:
         prevent. This method must never raise -- reversal detection is a
         diagnostic add-on, not allowed to take down SVM enforcement."""
         target_before = target_before or target
+        # v3.11.0 (R5): the spec's definition applies whenever the caller
+        # gives the corrected groups or the feature's threshold. Without
+        # them (legacy resampling methods, SVM check) the old definition
+        # below is kept, so earlier results can still be reproduced.
+        if corrected_groups is not None or threshold is not None:
+            return self._detect_reversal_r5(df_before, df_after, column, target,
+                                            target_before, corrected_groups, threshold)
 
         def disadvantaged(df, col_name):
             if col_name not in df.columns:
@@ -4077,6 +4331,82 @@ class BiasCleanEngine:
             "reversed": bool(before != after),
             "after_gap": after_gap,
         }
+
+    def _detect_reversal_r5(self, df_before: pd.DataFrame, df_after: pd.DataFrame,
+                            column: str, target: str, target_before: str,
+                            corrected_groups: Optional[List[str]],
+                            threshold: Optional[float]) -> Optional[Dict]:
+        """v3.11.0 (R5): a reversal is actionable only if, among correctable
+        groups (50 or more rows in df_before):
+          (a) a group that started at or above the overall rate ends as the
+              lowest, below the overall rate by at least the feature's
+              threshold; or
+          (b) a corrected group ends past the overall rate (by more than
+              0.01 points, the tolerance R4 uses for 'never past it').
+        Groups below the floor never count, and uncorrected groups cannot
+        trigger (b). Rates in df_after are weighted when it carries
+        WEIGHT_COLUMN. 'violation' is the largest distance involved, in
+        rate points; R6 uses it to choose which feature to exclude.
+        Never raises: returns None if fewer than 2 correctable groups."""
+        try:
+            floor = config.THRESHOLDS["min_samples_per_group"]
+            overall = float(df_before[target_before].mean())
+            sizes = df_before[column].value_counts()
+            r0, r1 = {}, {}
+            for g, n in sizes.items():
+                if n < floor:
+                    continue
+                r0[str(g)] = _wmean(df_before[df_before[column] == g], target_before)
+                sub = df_after[df_after[column] == g]
+                if len(sub):
+                    r1[str(g)] = _wmean(sub, target)
+            if len(r1) < 2:
+                return None
+            fixed = {str(g) for g in (corrected_groups or [])}
+            thr = float(threshold) if threshold is not None else 0.0
+            problems = []
+            for g, rate in r1.items():
+                if g in fixed:
+                    past = float(np.sign(r0[g] - overall) * (overall - rate))
+                    if past > 1e-4:
+                        problems.append({"kind": "corrected group ended past the overall rate",
+                                         "group": g, "size": past})
+            lowest = min(r1, key=r1.get)
+            below = overall - r1[lowest]
+            if r0[lowest] >= overall and below > 0 and below >= thr:
+                problems.append({"kind": "group that started at or above the overall rate ends lowest",
+                                 "group": lowest, "size": float(below)})
+            return {
+                "disadvantaged_before": min(r0, key=r0.get),
+                "disadvantaged_after": lowest,
+                "reversed": bool(problems),
+                "after_gap": float(max(r1.values()) - min(r1.values())),
+                "rule": "R5",
+                "problems": problems,
+                "violation": max((p["size"] for p in problems), default=0.0),
+            }
+        except Exception as e:
+            logger.warning(f"       (Reversal check unavailable for '{column}': {e})")
+            return None
+
+    def _r5_violations(self, df_before: pd.DataFrame, df_after: pd.DataFrame, target: str,
+                       features: Optional[List[str]] = None,
+                       corrected_groups: Optional[Dict[str, List[str]]] = None,
+                       thresholds: Optional[Dict[str, float]] = None) -> Dict[str, float]:
+        """v3.11.0 (R5, R6): {feature: size of its largest R5 violation} for
+        every feature in `features` where the R5 definition fires. An empty
+        dict means no actionable reversal."""
+        out = {}
+        for f in features or []:
+            column = self._feature_map.get(f)
+            if not column or column not in df_after.columns:
+                continue
+            check = self._detect_reversal(df_before, df_after, column, target,
+                                          corrected_groups=(corrected_groups or {}).get(f, []),
+                                          threshold=(thresholds or {}).get(f))
+            if check and check.get("reversed"):
+                out[f] = float(check.get("violation") or 0.0)
+        return out
 
     def _max_correction_without_crossing(self, positives: float, group_size: float,
                                         overall_mean: float, direction: str) -> int:
@@ -4598,7 +4928,7 @@ class BiasCleanEngine:
                     continue
                 group_data = df[df[column] == group]
                 if len(group_data) >= 10:
-                    rate = group_data[target_column].mean()
+                    rate = _wmean(group_data, target_column)  # v3.11.0 (R4): weighted
                     group_rates[str(group)] = rate
 
             if len(group_rates) < 2:
@@ -4646,7 +4976,7 @@ class BiasCleanEngine:
                     continue
                 group_data = df[df[column] == group]
                 if len(group_data) >= 10:
-                    group_rates[str(group)] = group_data[target_column].mean()
+                    group_rates[str(group)] = _wmean(group_data, target_column)  # v3.11.0 (R4)
 
             if len(group_rates) < 2:
                 return None, 0.0
@@ -4738,7 +5068,7 @@ class BiasCleanEngine:
                 n = len(group_data)
                 if n < min_group_size:
                     continue
-                rate = group_data[target_column].mean()
+                rate = _wmean(group_data, target_column)  # v3.11.0 (R4): weighted
                 groups[str(group)] = (rate, n)
 
             if len(groups) < 2:
@@ -4839,12 +5169,12 @@ class VisualizationEngine:
             for col, (df, title) in enumerate([(original_df, "Before Mitigation"),
                                                (corrected_df, "After Mitigation")]):
                 ax = axes[row][col]
-                rates = df.groupby(column)[target].mean()
+                rates = _group_rates(df, column, target)  # v3.11.0 (R4): weighted
                 rates.plot(kind='bar', ax=ax, alpha=0.8, color='#4C72B0')
                 ax.set_title(f"{feature} — {title}", fontsize=12, fontweight='bold')
                 ax.set_ylabel("Outcome Rate", fontsize=10)
                 ax.set_xlabel(feature, fontsize=10)
-                ax.axhline(y=df[target].mean(), color='#e74c3c', linestyle='--',
+                ax.axhline(y=_wmean(df, target), color='#e74c3c', linestyle='--',
                           label='Overall Mean', alpha=0.6)
                 ax.legend(loc='upper right', fontsize=8)
                 plt.setp(ax.xaxis.get_majorticklabels(), rotation=40, ha='right', fontsize=8)
@@ -5428,6 +5758,18 @@ class ReportGenerator:
                 </div>
             """
 
+        # v3.11.0 (R4): the correction is a weight column, not new rows
+        weights_note_html = ""
+        ws = results.get("weight_summary")
+        if ws:
+            weights_note_html = (
+                f'<p class="muted" style="margin-top:16px;">No rows were added or removed. The correction '
+                f'is stored as one weight per row in the <strong>{WEIGHT_COLUMN}</strong> column of '
+                f'corrected_dataset.csv; use it as the sample weight when training a model. Weights range '
+                f'from {ws["min"]:.2f} to {ws["max"]:.2f}; the effective sample size is '
+                f'{ws["effective_n"]:,.0f} of {ws["rows"]:,} rows.</p>'
+            )
+
         charts_html = ""
         for title, b64 in charts.items():
             if b64:
@@ -5570,6 +5912,7 @@ class ReportGenerator:
             <td><div class="metric-value">{improvement:+.0f}%</div><div class="metric-label">Improvement after rebalancing</div></td>
             <td><div class="metric-value">{integrity.get('records_before', 0):,} → {integrity.get('records_after', 0):,}</div><div class="metric-label">Records before → after</div></td>
         </tr></table>
+        {weights_note_html}
         <h3 style="margin-top:24px;">Why this recommendation</h3>
         <ul>{reasons_html}</ul>
     </div>
@@ -6564,7 +6907,7 @@ class EnhancedStageScoreTracker:
                 # Simple disparity calculation
                 if df[original].dtype == 'object' or df[original].nunique() < 10:
                     # Categorical feature
-                    target_rates = df.groupby(original)[target_col].mean()
+                    target_rates = _group_rates(df, original, target_col)  # v3.11.0 (R4)
                     if len(target_rates) > 1:
                         disparity = target_rates.max() - target_rates.min()
                         scores.append(disparity)
@@ -6782,7 +7125,7 @@ class UniversalBiasClean:
 
     def __init__(self, domain: str = "justice", jurisdiction: Optional[str] = None,
                  mode: str = None, enable_svm: bool = None,
-                 rebalance_method: str = "reweighing",
+                 rebalance_method: str = "entropy_balancing",
                  svm_method: str = "fair_reduction",
                  fairness_constraint: str = "equalized_odds"):
         """
@@ -6802,6 +7145,11 @@ class UniversalBiasClean:
                 Sampling's 29.8% (0.0992 -> 0.0697), a >2x difference
                 on the exact same input. "preferential" remains
                 available as an explicit opt-in.
+                v3.11.0 (R4) makes "entropy_balancing" the default: one
+                joint correction of all features, output as a
+                sample_weight column with every original row kept.
+                "reweighing" and "preferential" stay available as legacy
+                options, to reproduce results from v3.10.10 and earlier.
             svm_method: v3.3.0 -- "fair_reduction" (default: fairlearn's
                 ExponentiatedGradient, an actual fairness-constrained
                 classifier) or "legacy" (the old vanilla-SVM path, kept
@@ -7471,6 +7819,7 @@ class UniversalBiasClean:
                 # below, without the SVM block needing engine internals.
                 self.rebalance_log = list(self.engine.rebalance_log)
                 self.reversal_checks = dict(getattr(self.engine, "reversal_checks", {}) or {})
+                self.weight_summary = getattr(self.engine, "weight_summary", None)  # v3.11.0 (R4)
 
                 # v3.4.0 Fairness Regulator ("the thermostat" -- proactive
                 # clip in _rebalance_feature_weighted/_rebalance_feature_
@@ -7504,7 +7853,9 @@ class UniversalBiasClean:
                         continue
                     threshold = threshold_by_feature.get(feature)
                     gap = check.get("after_gap")
-                    if threshold is not None and gap is not None and gap < threshold:
+                    # v3.11.0 (R5): an R5 check already applies the threshold
+                    if (check.get("rule") != "R5" and threshold is not None
+                            and gap is not None and gap < threshold):
                         near_parity_reversals.append(feature)
                     else:
                         actionable_reversals.append(feature)
@@ -8552,6 +8903,7 @@ class UniversalBiasClean:
         # v3.11.0 (R8): one table per feature, shared by the report and audit_trail.json
         results["group_tables"] = self._build_group_tables(
             feature_map, target_column, effective_target_column, diagnostic_results)
+        results["weight_summary"] = getattr(self, "weight_summary", None)  # v3.11.0 (R4)
         results["feature_interactions"] = self._compute_feature_interactions(diagnostic_results, validation)
 
         return results
@@ -8599,8 +8951,8 @@ class UniversalBiasClean:
                 else:
                     rate0 = float(df0.loc[df0[column] == group, target_column].mean())
                     if has_final and column in df1.columns:
-                        sub = df1.loc[df1[column] == group, final_target_column]
-                        rate1 = float(sub.mean()) if len(sub) else None
+                        sub = df1.loc[df1[column] == group]
+                        rate1 = float(_wmean(sub, final_target_column)) if len(sub) else None
                     if n < floor:
                         cls, reason = "measured_only", f"below floor ({min_calc}-{floor - 1} rows)"
                     else:
@@ -8638,7 +8990,7 @@ class UniversalBiasClean:
             for group in df[column].dropna().unique():
                 group_data = df[df[column] == group]
                 if len(group_data) >= 10:
-                    rates[str(group)] = group_data[target_column].mean()
+                    rates[str(group)] = _wmean(group_data, target_column)  # v3.11.0 (R4)
             if rates:
                 group_rates[feature] = rates
         return group_rates
@@ -8851,6 +9203,9 @@ class UniversalBiasClean:
             # v3.11.0 (R8): the audit's list of small and disadvantaged groups
             "audit_vulnerable_groups": (self.audit_results.get("vulnerable_subgroups")
                                         if hasattr(self, 'audit_results') else None),
+            # v3.11.0 (R4): the correction is the sample_weight column of
+            # corrected_dataset.csv; this summarises it (None: no weights)
+            "weights": self.results.get("weight_summary"),
             "deployment_decision": self.results.get("deployment_info", {}).get("deployment_decision"),
             "features": features_merged,
             "feature_interactions": self.results.get("feature_interactions", {}),
