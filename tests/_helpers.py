@@ -82,15 +82,16 @@ class Run(object):
         return " ".join(text.split())
 
 
-def run_pipeline(df, domain, target, mode="legacy", threshold=0.80):
-    """Run the pipeline on df in a fresh temporary folder; return a Run."""
+def run_pipeline(df, domain, target, mode="legacy", threshold=0.80, **kwargs):
+    """Run the pipeline on df in a fresh temporary folder; return a Run.
+    Extra keyword arguments go to process_dataset (e.g. utility_predictors)."""
     folder = tempfile.mkdtemp(prefix="biasclean_test_")
     old = os.getcwd()
     os.chdir(folder)
     try:
         pipe = bc.UniversalBiasClean(domain=domain, mode=mode, enable_svm=False)
         results = pipe.process_dataset(df=df, target_column=target,
-                                       auto_approve_threshold=threshold)
+                                       auto_approve_threshold=threshold, **kwargs)
         with open(os.path.join("biasclean_results", "audit_trail.json"), "r") as f:
             audit = json.load(f)
     finally:
