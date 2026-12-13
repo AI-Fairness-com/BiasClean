@@ -6052,7 +6052,7 @@ class ReportGenerator:
         <p><span class="badge">{light_word}</span></p>
         <p style="font-size:16px; margin-top:16px;">{plain_action}</p>
         <table class="metric-table"><tr>
-            <td><div class="metric-value">{initial_bias:.2f} → {final_bias:.2f}</div><div class="metric-label">Overall bias score (0 = no gap, lower is better; compares results within this dataset only)
+            <td><div class="metric-value">{initial_bias:.2f} → {final_bias:.2f}</div><div class="metric-label">Overall bias score (0 = no gap, lower is better; compares results within this dataset only)</div></td>
             <td><div class="metric-value">{improvement:+.0f}%</div><div class="metric-label">Improvement after rebalancing</div></td>
             <td><div class="metric-value">{integrity.get('records_before', 0):,} → {integrity.get('records_after', 0):,}</div><div class="metric-label">Records before → after</div></td>
         </tr></table>
