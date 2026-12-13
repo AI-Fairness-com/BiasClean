@@ -8627,6 +8627,9 @@ class UniversalBiasClean:
                 "p_value": test.get("p_value"),
                 "significant_bias": test.get("significant_bias"),
                 "threshold_used": test.get("threshold_used"),
+                # v3.11.0 (R2): every candidate column, best first, with the
+                # data-quality measures that decided the choice
+                "column_candidates": getattr(self, "column_candidates", {}).get(feature),
                 "disparity_initial": initial_disparities.get(feature),
                 "disparity_final": final_disparities.get(feature),
                 "improvement_pct": fairness_improvement.get(feature),
