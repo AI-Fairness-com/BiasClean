@@ -3085,8 +3085,10 @@ class HierarchicalMapper:
                     # highest (0.25). Both new tokens are whole-token-safe
                     # under _pattern_matches' boundary rule. Scoped to
                     # Education only.
-                    "SocioeconomicStatus": ["income", "parent_income", "scholarship", "fee", "financial_aid", "imd", "deprivation"],
-                    "DisabilityStatus": ["disability", "learning_difficulty", "special_needs", "support"],
+                    # v3.11.0 (R1): scholarship, fee (merit awards, fee status) and
+                    # support (too broad) removed.
+                    "SocioeconomicStatus": ["income", "parent_income", "financial_aid", "imd", "deprivation"],
+                    "DisabilityStatus": ["disability", "learning_difficulty", "special_needs"],
                     "Region": ["postcode", "school_district", "catchment", "borough"],
                     "MigrationStatus": ["first_language", "english_additional", "immigrant", "asylum"]
                 },
