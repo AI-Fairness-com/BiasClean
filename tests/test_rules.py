@@ -356,6 +356,24 @@ class R7_ScoreUncertainty(unittest.TestCase):
             self.assertAlmostEqual(f.get("reference_rate", -1),
                                    df["is_recid"].mean(), places=6)
 
+    def test_R7b_disparity_uses_the_overall_rate(self):
+        """The value itself, not only its label: A (1000 rows, 0.30), B and
+        C (100 rows, 0.50); overall rate 1/3. Around the overall rate the
+        disparity is 0.4123; the baseline's CV around the mean of the group
+        rates (0.4333) gives 0.2176."""
+        groups = [("A", 1000, .30), ("B", 100, .50), ("C", 100, .50)]
+        df = _groups_df(groups, "race", 8)
+        df["sex"] = np.random.RandomState(8).choice(["M", "F"], len(df))
+        run = run_pipeline(_shuffle(df, 8), "justice", "is_recid")
+        f = run.feature("Ethnicity")
+        p = 400 / 1200.0
+        expected = np.sqrt(((.30 - p) ** 2 + 2 * (.50 - p) ** 2) / 3) / p
+        with self.subTest("disparity_initial is measured around the overall rate"):
+            self.assertAlmostEqual(f.get("disparity_initial", -1), expected, places=4)
+        with self.subTest("groups measured and smallest group reported"):
+            self.assertEqual(f.get("n_groups_measured"), 3)
+            self.assertEqual(f.get("smallest_group_n"), 100)
+
 
 # ---------------------------------------------------------------------------
 # R8  Reporting (D6), real COMPAS data
