@@ -2987,16 +2987,8 @@ class HierarchicalMapper:
             "justice": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    # v3.11.0 (A0): removed "prior", "count", "criminal_history",
-                    # "arrest", "convict" (SocioeconomicStatus) and "charge",
-                    # "offense" (Region). Criminal history and charge degree are
-                    # legitimate risk variables, not protected characteristics
-                    # (Methodology Appendix: SES = deprivation, Region =
-                    # postcode-linked inequality). Since v3.10.7's confidence
-                    # scaling they auto-approved at 81% (COMPAS: priors_count ->
-                    # SES, c_charge_degree -> Region). Genuine SES columns are
-                    # still caught by the universal tier (income, wage, poverty).
-                    "Region": ["county", "jurisdiction", "district"],
+                    "SocioeconomicStatus": ["prior", "count", "criminal_history", "arrest", "convict"],
+                    "Region": ["charge", "offense", "county", "jurisdiction", "district"],
                     "MigrationStatus": ["citizenship", "origin", "nationality"]
                 },
                 "exclusion_patterns": ["id", "name", "case", "number", "docket", "person_id", "defendant_id"]
@@ -3004,13 +2996,9 @@ class HierarchicalMapper:
             "health": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    # v3.11.0 (A0): removed "bmi", "smoking", "history",
-                    # "medication", "treatment" (SocioeconomicStatus) and
-                    # "clinic", "hospital" (Region): clinical factors and care
-                    # site are legitimate predictors, not deprivation or
-                    # postcode-linked inequality (Methodology Appendix).
+                    "SocioeconomicStatus": ["bmi", "smoking", "history", "medication", "treatment"],
                     "DisabilityStatus": ["disability", "handicap", "impairment", "condition"],
-                    "Region": ["postcode", "zipcode", "location"]
+                    "Region": ["postcode", "zipcode", "location", "clinic", "hospital"]
                 },
                 "exclusion_patterns": ["id", "name", "patient_id", "ssn", "mrn", "record_id"]
             },
@@ -3064,10 +3052,7 @@ class HierarchicalMapper:
                     # foreign/ForeignExchangeRate false-positive risk:
                     # matching logic worked correctly, the keyword itself
                     # was just the wrong one for what it's meant to detect.
-                    # v3.11.0 (A0): removed "education", "qualification",
-                    # "degree" -- job-relevant qualifications, not deprivation
-                    # (same reasoning as v3.10.9's "experience").
-                    "SocioeconomicStatus": ["salary"],
+                    "SocioeconomicStatus": ["education", "qualification", "degree", "salary"],
                     "DisabilityStatus": ["disability", "accommodation", "accessibility"],
                     "Region": ["location", "postcode", "office", "branch"],
                     "MigrationStatus": ["visa", "citizenship", "residency", "work_permit"]
@@ -3098,27 +3083,18 @@ class HierarchicalMapper:
             "business": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    # v3.11.0 (A0): removed "revenue", "profit", "turnover",
-                    # "assets", "employees", "capital" (SocioeconomicStatus) --
-                    # firm size, not deprivation -- and "ownership",
-                    # "international", "foreign", "domestic" (MigrationStatus)
-                    # -- market reach, not migration ("foreign" was already
-                    # rejected for Finance in v3.10.6 for the same reason).
+                    "SocioeconomicStatus": ["revenue", "profit", "turnover", "assets", "employees", "capital"],
                     "Region": ["location", "jurisdiction", "market", "territory", "area", "zone"],
-                    "MigrationStatus": ["origin"]
+                    "MigrationStatus": ["ownership", "origin", "international", "foreign", "domestic"]
                 },
                 "exclusion_patterns": ["id", "name", "company_id", "business_id", "tax_id", "vat", "registration", "timestamp"]
             },
             "governance": {
                 "outcome_patterns": self.config["outcome_patterns"],
                 "contextual_patterns": {
-                    # v3.11.0 (A0): removed "donation", "contribution",
-                    # "endorsement", "support", "campaign_budget"
-                    # (SocioeconomicStatus) -- campaign resources, not
-                    # deprivation -- and "eligibility" (MigrationStatus), too
-                    # broad to mean migration (e.g. benefit eligibility).
+                    "SocioeconomicStatus": ["donation", "contribution", "endorsement", "support", "campaign_budget"],
                     "Region": ["constituency", "district", "ward", "borough", "riding", "precinct"],
-                    "MigrationStatus": ["citizenship", "residency", "nationality"]
+                    "MigrationStatus": ["citizenship", "residency", "eligibility", "nationality"]
                 },
                 "exclusion_patterns": ["id", "name", "candidate_id", "official_id", "member_id", "voter_id", "ballot_id"]
             }
@@ -3800,8 +3776,7 @@ class BiasCleanEngine:
                     check = self._detect_reversal(
                         df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
                         df_attempt.drop(columns=["_biasclean_row_uid"], errors="ignore"),
-                        column, target,
-                        min_correctable_size=config.THRESHOLDS["min_samples_per_group"]
+                        column, target
                     )
                     attempt_reversal_checks[feature] = check
                     if check and check.get("reversed"):
@@ -3878,8 +3853,7 @@ class BiasCleanEngine:
             drift_check = self._detect_reversal(
                 df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
                 df_optimized.drop(columns=["_biasclean_row_uid"], errors="ignore"),
-                column, target,
-                min_correctable_size=config.THRESHOLDS["min_samples_per_group"]
+                column, target
             )
             # Also compute the feature's OWN before-state gap (by comparing
             # df_before_any against itself) so a magnitude-only drift --
@@ -3888,8 +3862,7 @@ class BiasCleanEngine:
             before_self_check = self._detect_reversal(
                 df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
                 df_before_any.drop(columns=["_biasclean_row_uid"], errors="ignore"),
-                column, target,
-                min_correctable_size=config.THRESHOLDS["min_samples_per_group"]
+                column, target
             )
             if drift_check:
                 before_gap = (before_self_check or {}).get("after_gap")
@@ -3973,8 +3946,7 @@ class BiasCleanEngine:
 
     def _detect_reversal(self, df_before: pd.DataFrame, df_after: pd.DataFrame,
                         column: str, target: str, min_group_calc: int = 10,
-                        target_before: Optional[str] = None,
-                        min_correctable_size: Optional[int] = None) -> Optional[Dict]:
+                        target_before: Optional[str] = None) -> Optional[Dict]:
         """Did the SAME group stay disadvantaged (lowest outcome rate)
         before and after mitigation, or did it flip to a different group?
         A magnitude-only disparity check (max rate - min rate) cannot
@@ -4000,34 +3972,13 @@ class BiasCleanEngine:
         diagnostic add-on, not allowed to take down SVM enforcement."""
         target_before = target_before or target
 
-        # v3.11.0: when min_correctable_size is given (rebalancing-stage
-        # checks), only groups large enough to be corrected (size in the
-        # ORIGINAL data >= the floor) can be named "disadvantaged". A group
-        # below the floor is never resampled, so its rate stays frozen while
-        # eligible groups move toward the mean; letting it take over as the
-        # lowest group produced false reversals (Phase 2, North Carolina
-        # age 103, n=10), which the v3.10.5 fuse then answered by reverting
-        # the WHOLE feature. Skipped groups are listed, not hidden.
-        eligible_groups = None
-        frozen_groups = []
-        if min_correctable_size is not None and column in df_before.columns:
-            before_sizes = df_before[column].value_counts(dropna=True)
-            eligible_groups = set(before_sizes[before_sizes >= min_correctable_size].index)
-            frozen_groups = sorted(
-                str(g) for g, n in before_sizes.items()
-                if n < min_correctable_size and n >= min_group_calc
-            )
-
         def disadvantaged(df, col_name):
             if col_name not in df.columns:
                 return None, {}
             rates = {}
             for g, sub in df.groupby(column):
-                if len(sub) < min_group_calc:
-                    continue
-                if eligible_groups is not None and g not in eligible_groups:
-                    continue
-                rates[g] = sub[col_name].mean()
+                if len(sub) >= min_group_calc:
+                    rates[g] = sub[col_name].mean()
             if len(rates) < 2:
                 return None, {}
             return min(rates, key=rates.get), rates
@@ -4053,8 +4004,6 @@ class BiasCleanEngine:
             "disadvantaged_after": str(after),
             "reversed": bool(before != after),
             "after_gap": after_gap,
-            "excluded_below_floor": frozen_groups,
-            "min_correctable_size": min_correctable_size,
         }
 
     def _max_correction_without_crossing(self, positives: float, group_size: float,
