@@ -358,21 +358,47 @@ class R7_ScoreUncertainty(unittest.TestCase):
 
     def test_R7b_disparity_uses_the_overall_rate(self):
         """The value itself, not only its label: A (1000 rows, 0.30), B and
-        C (100 rows, 0.50); overall rate 1/3. Around the overall rate the
-        disparity is 0.4123; the baseline's CV around the mean of the group
-        rates (0.4333) gives 0.2176."""
+        C (100 rows, 0.50); overall rate p = 1/3. Each squared gap (r_g - p)^2
+        loses v_g, the sampling variance of r_g - p (Lum, Zhang and Bower
+        2022, eq. 2, with p's own variance), worked out here by hand:
+        0.3952. The baseline's CV around the mean of the group rates gives
+        0.2176."""
         groups = [("A", 1000, .30), ("B", 100, .50), ("C", 100, .50)]
         df = _groups_df(groups, "race", 8)
         df["sex"] = np.random.RandomState(8).choice(["M", "F"], len(df))
         run = run_pipeline(_shuffle(df, 8), "justice", "is_recid")
         f = run.feature("Ethnicity")
-        p = 400 / 1200.0
-        expected = np.sqrt(((.30 - p) ** 2 + 2 * (.50 - p) ** 2) / 3) / p
-        with self.subTest("disparity_initial is measured around the overall rate"):
+        N, p = 1200.0, 400 / 1200.0
+        s2 = {"A": 1000 / 999.0 * .30 * .70, "B": 100 / 99.0 * .25, "C": 100 / 99.0 * .25}
+        n = {"A": 1000, "B": 100, "C": 100}
+        r = {"A": .30, "B": .50, "C": .50}
+        T = sum(n[g] * s2[g] for g in n) / N ** 2
+        terms = [(r[g] - p) ** 2 - (s2[g] * (1.0 / n[g] - 2 / N) + T) for g in n]
+        expected = np.sqrt(max(0.0, sum(terms) / 3)) / p
+        with self.subTest("disparity_initial is the corrected value around the overall rate"):
             self.assertAlmostEqual(f.get("disparity_initial", -1), expected, places=4)
         with self.subTest("groups measured and smallest group reported"):
             self.assertEqual(f.get("n_groups_measured"), 3)
             self.assertEqual(f.get("smallest_group_n"), 100)
+
+    def test_R7c_noise_alone_is_not_disparity(self):
+        """Lum, Zhang and Bower 2022, 'equal performance': 40 groups of 30
+        rows (the cardinality guard rejects a column whose groups average
+        under 25), all with the same true rate 0.5. Sampling noise alone
+        gives an uncorrected disparity near sqrt(0.25 / 30) / 0.5 = 0.18;
+        corrected, it is 0.10 or less and its interval starts at 0."""
+        rng = np.random.RandomState(9)
+        df = pd.DataFrame({"state": np.repeat(["S%02d" % i for i in range(40)], 30)})
+        df["is_recid"] = binary_outcome(rng, [0.5] * len(df))
+        df["race"] = rng.choice(["A", "B"], len(df))
+        run = run_pipeline(_shuffle(df, 9), "justice", "is_recid")
+        f = run.feature("Region")
+        with self.subTest("disparity 0.10 or less"):
+            self.assertLessEqual(f.get("disparity_initial", 1), 0.10)
+        with self.subTest("interval starts at 0"):
+            ci = f.get("disparity_ci")
+            self.assertTrue(ci and len(ci) == 2, "no disparity_ci")
+            self.assertEqual(ci[0], 0.0)
 
 
 # ---------------------------------------------------------------------------
