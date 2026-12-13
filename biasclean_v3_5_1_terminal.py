@@ -7758,385 +7758,42 @@ class UniversalBiasClean:
                         logger.info(f"     {icon} {feature:25} {imp:+.1f}%  (weight: {weight:.2f})")
 
                 # ========================================================================
-                # SVM FAIRNESS ENFORCEMENT (v3.0: Configurable)
+                # SVM STAGE: withdrawn in v3.11.0 (R9, decision D)
                 # ========================================================================
+                # The final stage is always the corrected data: the original rows plus
+                # sample_weight. A request for the SVM stage (enable_svm=True) is
+                # recorded in audit_trail.json (svm_enforcement.withdrawn) and not run.
                 if self.enable_svm:
-                    logger.info(f"\n   Applying SVM fairness enforcement...")
+                    logger.warning(f"\n   ⏸️  SVM STAGE WITHDRAWN IN v3.11.0 (R9): request recorded, not run. "
+                                   f"The classifier evidence is the utility block (R11).")
+                logger.info(f"\n   ⏸️  SVM DISABLED - USING REBALANCED PREDICTIONS")
+                svm_validation = {
+                    'svm_applied': False,
+                    'reason': 'Using rebalanced predictions directly',
+                    'post_svm_bias_score': self.engine.score(self.corrected_df, final_target)
+                }
+                self.svm_gate = {
+                    'accepted': None,
+                    'reason': 'SVM disabled -- gate not applicable.',
+                    'svm_method_used': None,
+                    'new_reversals': [],
+                }
+                # Use rebalanced data as final output (no SVM corruption)
+                self.corrected_df['biasclean_target'] = self.corrected_df[final_target].copy()
+                self.corrected_df['svm_fair_target'] = self.corrected_df[final_target].copy()  # Same as rebalanced
+                logger.info(f"   ✓ Final bias score: {svm_validation['post_svm_bias_score']:.4f}")
 
-                    # Determine primary protected attribute for SVM monitoring
-                    primary_protected_attr = None
-                    max_weight = 0
-                    for feature, weight in self.config["weights"].items():
-                        if feature in feature_map and weight > max_weight:
-                            max_weight = weight
-                            primary_protected_attr = feature_map[feature]
-
-                    try:
-                        # Initialize SVM enforcer with domain weights
-                        svm_enforcer = SVMFairnessEnforcer(
-                            domain_weights=self.config["weights"],
-                            random_state=42,
-                            svm_method=self.svm_method,
-                            fairness_constraint=self.fairness_constraint
-                        )
-
-                        # Apply SVM fairness enforcement to corrected dataset
-                        svm_results = svm_enforcer.enforce_fairness(
-                            df=self.corrected_df,
-                            feature_map=feature_map,
-                            target_column=final_target,
-                            group_column=primary_protected_attr,
-                            validation_split=0.25,
-                            all_protected_columns=getattr(self, "all_protected_columns", None)
-                        )
-
-                        # v3.5.0: enforce_fairness() cleanly skips (rather
-                        # than crashing or training on zero features) when
-                        # no usable predictor columns remain. Route to a
-                        # dedicated except clause below for accurate
-                        # fallback + messaging, distinct from a genuine
-                        # crash.
-                        if svm_results.get('skipped'):
-                            raise _SVMSkippedNoFeatures(svm_results.get('skip_reason', 'no usable predictor columns'))
-
-                        # Update corrected_df with SVM-enhanced version
-                        self.corrected_df = svm_results['enhanced_dataframe']
-                        # CRITICAL FIX: Preserve BiasClean's corrected target, add SVM predictions as separate column
-                        self.corrected_df['biasclean_target'] = self.corrected_df[final_target].copy()
-                        self.corrected_df['svm_fair_target'] = svm_results['svm_predictions']
-
-                        # v2.7: Log SVM prediction changes
-                        sampling_logger.log_svm_changes(
-                            self.corrected_df, final_target, 'svm_fair_target'
-                        )
-
-                        # BUG FIX (v3.2.2): this call used to pass bias_score=None,
-                        # which made record_stage() fall back to
-                        # EnhancedStageScoreTracker._calculate_bias_score() --
-                        # a DIFFERENT formula than every other stage. 'initial'
-                        # and 'rebalanced' both get their score from
-                        # BiasCleanEngine.score(): a raw weighted SUM
-                        # (weight * disparity, no normalization -- see that
-                        # method's own docstring for why). The None-triggered
-                        # fallback instead computes a weighted AVERAGE
-                        # (np.average(disparities, weights=weights), i.e.
-                        # divided by the SUM of weights used -- 0.45 for
-                        # Justice's 3 present features). Dividing by 0.45
-                        # inflates the number by ~2.2x relative to the SUM
-                        # formula 'initial' uses. Confirmed on real COMPAS
-                        # data: engine.score() on the exact same post-SVM
-                        # dataframe gives 0.132; the None-fallback gave 0.443
-                        # -- the number bias_scores.final has been reporting,
-                        # and the number every "SVM made bias N% worse" claim
-                        # in this pipeline's reports has been computed from,
-                        # since before this fix existed. The DIRECTION of the
-                        # finding (SVM increases disparity, causes reversals)
-                        # is unaffected -- that was independently confirmed
-                        # via raw group rates and the reversal_checks block,
-                        # neither of which used this formula. Only the
-                        # MAGNITUDE shown in bias_scores.final and the
-                        # improvement-% figure was wrong, because it compared
-                        # a SUM-formula initial score against an
-                        # AVERAGE-formula final score -- two different scales.
-                        svm_bias_score_correct = self.engine.score(self.corrected_df, 'svm_fair_target')
-                        stage_tracker.record_stage(
-                            'svm',
-                            self.corrected_df,  # After SVM
-                            feature_map,
-                            'svm_fair_target',  # Use SVM predictions
-                            self.engine,
-                            svm_bias_score_correct,  # explicit -- see fix note above
-                            confidence_calculator
-                        )
-                        stage_tracker.stages['final'] = stage_tracker.stages['svm']
-
-                        # CRITICAL FIX: diagnostic_results["final_bias_score"] was
-                        # being left frozen at the post-rebalancing value computed
-                        # at line ~3262 -- the SVM block updated stage_tracker's
-                        # 'final' stage but never touched diagnostic_results. Two
-                        # things downstream both read diagnostic_results instead
-                        # of stage_tracker: (1) the top-level "bias_scores.final"
-                        # in audit_trail.json, which is what the plain-language
-                        # PDF summary shows, and (2) _compute_feature_interactions'
-                        # compensatory-trade-off / worsened-features detection.
-                        # Net effect: when SVM enforcement made things dramatically
-                        # WORSE (observed on the COMPAS dataset: bias score went
-                        # from 0.066 after rebalancing to 0.445 after SVM -- worse
-                        # than even the original unmitigated 0.095), the report
-                        # still confidently displayed "+31% improvement, 0.07"
-                        # using the stale pre-SVM number, completely hiding the
-                        # regression from the one place a no-code user would
-                        # actually look.
-                        pre_svm_bias = diagnostic_results.get("final_bias_score", final_bias)
-                        svm_bias_score = stage_tracker.stages['svm'].get('bias_score')
-                        if svm_bias_score is not None:
-                            diagnostic_results["final_bias_score"] = svm_bias_score
-
-                        svm_worsened_fairness = (
-                            svm_bias_score is not None and svm_bias_score > pre_svm_bias
-                        )
-                        if svm_worsened_fairness:
-                            logger.warning(f"\n   ⚠️  WARNING: SVM enforcement INCREASED measured bias "
-                                  f"({pre_svm_bias:.4f} → {svm_bias_score:.4f}). The SVM stage "
-                                  f"reports disparity in its OWN predictions, not the rebalanced "
-                                  f"data's real outcome rates -- a poorly-fit or miscalibrated "
-                                  f"classifier (e.g. very strong regularization) can easily be "
-                                  f"less fair than the data it was trained on. Consider disabling "
-                                  f"SVM enforcement for this dataset, or reviewing its accuracy "
-                                  f"below before trusting 'svm_fair_target'.")
-
-                        # Store SVM results for reporting
-                        svm_validation = {
-                            'svm_applied': True,
-                            'svm_accuracy': svm_results.get('full_accuracy', 0),
-                            'svm_validation_accuracy': svm_results.get('validation_accuracy', 0),
-                            'svm_fairness_metrics': svm_results['fairness_metrics'],
-                            'svm_model_config': svm_results['model_config'],
-                            'svm_feature_count': len(svm_results['feature_columns']),
-                            'pre_svm_bias_score': pre_svm_bias,
-                            'post_svm_bias_score': svm_bias_score,
-                            # v3.10.10 FIX: post_svm_bias_score gets overwritten to
-                            # pre_svm_bias_score below (~line 7826, the v3.6.2 fix)
-                            # whenever the gate rejects, so any consumer that needs
-                            # the classifier's ACTUAL computed score -- not the
-                            # after-fallback number -- has nowhere left to read it
-                            # from. report.pdf's "Why this recommendation" narrative
-                            # is exactly that consumer (see plain_reasons ~line
-                            # 5037): it needs the true pre/post numbers to explain
-                            # HOW MUCH worse SVM made things, and was silently
-                            # degenerating into "from 0.030 to 0.030" once
-                            # post_svm_bias_score got overwritten on rejection. This
-                            # key is set once here and never touched again.
-                            'raw_svm_bias_score': svm_bias_score,
-                            'svm_worsened_fairness': svm_worsened_fairness,
-                        }
-
-                        # v3.2.0: reversal check for the SVM stage too, same
-                        # logic as the rebalancing-stage one -- SVM predictions
-                        # live in their own 'svm_fair_target' column
-                        # (self.corrected_df[final_target] is untouched, see
-                        # the CRITICAL FIX above), so this is compared against
-                        # the ORIGINAL pre-mitigation data, not the rebalanced
-                        # data, to answer "did SVM end up disadvantaging a
-                        # different group than the one disadvantaged before
-                        # any correction at all." Deliberately wrapped in its
-                        # own try/except, separate from _detect_reversal's
-                        # internal one: this whole block must never be able
-                        # to reach the outer SVM try/except below, which
-                        # would discard an otherwise-successful SVM result
-                        # and silently reintroduce the exact bias_scores
-                        # .final mismatch the 3.1.2 fix exists to prevent.
-                        self.svm_reversal_checks = {}
-                        try:
-                            for feature, column in feature_map.items():
-                                self.svm_reversal_checks[feature] = self.engine._detect_reversal(
-                                    self.original_df, self.corrected_df, column, 'svm_fair_target',
-                                    target_before=final_target
-                                )
-                        except Exception as e:
-                            logger.warning(f"       (Post-SVM reversal check unavailable: {e})")
-
-                        # v3.3.0: mandatory validation gate. A classifier stage
-                        # that claims to improve fairness must actually be
-                        # checked against the stage it's replacing -- silently
-                        # trusting whatever the SVM/ExponentiatedGradient
-                        # produced is exactly how the bias_scores.final
-                        # formula bug (v3.2.2) and every prior "SVM made
-                        # things worse but the report didn't say so" case
-                        # happened. Reject (fall back to rebalanced
-                        # predictions) if EITHER: (a) the correctly-computed
-                        # composite score got worse, or (b) SVM introduced a
-                        # NEW reversal not already present after rebalancing.
-                        # Both self.reversal_checks (rebalancing stage) and
-                        # self.svm_reversal_checks (SVM stage) are computed
-                        # against the SAME original-raw-data baseline (see
-                        # target_before= usage above), so "already reversed"
-                        # vs. "newly reversed" is a same-basis comparison.
-                        new_reversals = []
-                        for feature, svm_check in (self.svm_reversal_checks or {}).items():
-                            if not svm_check or not svm_check.get('reversed'):
-                                continue
-                            reb_check = (self.reversal_checks or {}).get(feature)
-                            already_reversed = bool(reb_check and reb_check.get('reversed'))
-                            if not already_reversed:
-                                new_reversals.append(feature)
-
-                        # v3.5.0: explicit degenerate-classifier detection.
-                        # Real-data finding: fairlearn's ExponentiatedGradient
-                        # can collapse to predicting the SAME class for every
-                        # single row when starved of real predictive signal
-                        # (observed on real COMPAS: svm_positive_rate=0.0,
-                        # 7,238/7,238 rows predicted identically). A constant
-                        # prediction trivially reads as "0 disparity" and
-                        # previously only got caught BY ACCIDENT, when the
-                        # reversal check's tie-breaking among identically-
-                        # scored groups happened to flip which one looked
-                        # "lowest". That's not reliable -- a collapsed
-                        # classifier that happens to preserve the original
-                        # tie-break order would have been silently ACCEPTED.
-                        # Checked directly and deterministically instead: a
-                        # classifier with only one unique predicted value
-                        # has zero discriminative value regardless of what
-                        # the reversal/score checks say.
-                        svm_predictions_arr = svm_results.get('svm_predictions')
-                        svm_collapsed = (
-                            svm_predictions_arr is not None
-                            and len(set(np.asarray(svm_predictions_arr).tolist())) <= 1
-                        )
-
-                        svm_gate_accept = (
-                            not svm_worsened_fairness
-                            and len(new_reversals) == 0
-                            and not svm_collapsed
-                        )
-
-                        if svm_gate_accept:
-                            self.svm_gate = {
-                                'accepted': True,
-                                'reason': 'SVM stage composite score did not worsen fairness and introduced no new reversals.',
-                                'svm_method_used': svm_results.get('svm_method_used'),
-                                'new_reversals': [],
-                            }
-                        else:
-                            gate_reasons = []
-                            if svm_collapsed:
-                                gate_reasons.append(
-                                    "classifier collapsed to a single constant prediction across all "
-                                    f"{len(svm_predictions_arr):,} rows -- no discriminative value"
-                                )
-                            if svm_worsened_fairness:
-                                gate_reasons.append(
-                                    f"composite bias score worsened ({pre_svm_bias:.4f} -> {svm_bias_score:.4f})"
-                                )
-                            if new_reversals:
-                                gate_reasons.append(
-                                    "introduced new disadvantaged-group reversal(s) not present after "
-                                    f"rebalancing: {', '.join(new_reversals)}"
-                                )
-                            gate_reason_text = "; ".join(gate_reasons)
-                            logger.warning(f"\n   ⛔ VALIDATION GATE: rejecting SVM/classifier output -- {gate_reason_text}.")
-                            logger.info(f"   Falling back to rebalanced predictions for the final stage.")
-                            self.svm_gate = {
-                                'accepted': False,
-                                'reason': gate_reason_text,
-                                'svm_method_used': svm_results.get('svm_method_used'),
-                                'new_reversals': new_reversals,
-                            }
-                            # Fall back to the rebalanced stage -- same pattern
-                            # already used when SVM is disabled or errors out.
-                            self.corrected_df['svm_fair_target'] = self.corrected_df['biasclean_target']
-                            diagnostic_results["final_bias_score"] = pre_svm_bias
-                            stage_tracker.stages['final'] = stage_tracker.stages['rebalanced']
-                            svm_validation['gate_rejected'] = True
-                            # v3.6.2 FIX: svm_validation['post_svm_bias_score'] was
-                            # set earlier (before the gate check) to the REJECTED
-                            # classifier's own score and never touched again on
-                            # this branch -- so audit_trail.json's
-                            # svm_enforcement.post_svm_bias_score kept reporting
-                            # a number that was explicitly thrown away, while
-                            # bias_scores.final (from diagnostic_results, fixed
-                            # two lines up) correctly showed the fallback. Real
-                            # instance: a degenerate/collapsed classifier scored
-                            # 0.0 (trivially "fair" by predicting one constant
-                            # value for every row) and got rejected for exactly
-                            # that reason -- but svm_enforcement still showed
-                            # "post_svm_bias_score": 0.0 next to bias_scores.final
-                            # 0.068, which a reader could easily mistake for "SVM
-                            # nearly eliminated bias" instead of "SVM's number was
-                            # discarded." Same class of bug as the 3.2.2 fix
-                            # (report and audit_trail must never show two
-                            # different numbers both implicitly labeled "what
-                            # actually happened"), just the other side of the
-                            # accept/reject branch never having had a real-data
-                            # regression test that exercised gate rejection until
-                            # this validation round's collapsed-classifier case
-                            # ran through the (newly import-fixed) regression
-                            # suite for the first time.
-                            svm_validation['post_svm_bias_score'] = pre_svm_bias
-
-                        logger.info(f"\n   SVM Fairness Enforcement Complete:")
-                        if svm_results.get('validation_accuracy'):
-                            logger.info(f"     • Validation accuracy: {svm_results['validation_accuracy']:.1%}")
-                        logger.info(f"     • Full dataset accuracy: {svm_results['full_accuracy']:.1%}")
-                        logger.info(f"     • SVM method: {svm_results.get('svm_method_used', 'legacy')}")
-                        logger.warning(f"     • Validation gate: {'ACCEPTED' if self.svm_gate.get('accepted') else 'REJECTED (' + self.svm_gate.get('reason', '') + ')'}")
-                        logger.info(f"     • SVM fairness predictions added as 'svm_fair_target' column")
-                        logger.info(f"     • BiasClean predictions preserved as 'biasclean_target' column")
-                        if 'disparity' in svm_results['fairness_metrics']:
-                            logger.info(f"     • Group disparity: {svm_results['fairness_metrics']['disparity']:.3f}")
-
-                    except _SVMSkippedNoFeatures as e:
-                        # v3.5.0: a clean, deliberate skip -- NOT a crash.
-                        # Distinct except clause so this gets accurate
-                        # messaging/labeling instead of "SVM enforcement
-                        # failed", which would misrepresent a safe,
-                        # intentional decision as an error.
-                        logger.info(f"\n   ⏸️  SVM SKIPPED: {e}")
-                        logger.info(f"   Continuing with BiasClean-only mitigation...")
-                        svm_validation = {
-                            'svm_applied': False,
-                            'reason': f'SVM skipped -- {e}',
-                            'post_svm_bias_score': self.engine.score(self.corrected_df, final_target),
-                        }
-                        self.svm_gate = {
-                            'accepted': None,
-                            'reason': f'SVM skipped -- {e} -- gate not applicable.',
-                            'svm_method_used': None,
-                            'new_reversals': [],
-                        }
-                        self.corrected_df['biasclean_target'] = self.corrected_df[final_target].copy()
-                        self.corrected_df['svm_fair_target'] = self.corrected_df[final_target].copy()
-                        stage_tracker.record_stage(
-                            'svm', self.corrected_df, feature_map, 'svm_fair_target',
-                            self.engine, svm_validation['post_svm_bias_score'], confidence_calculator
-                        )
-                        stage_tracker.stages['final'] = stage_tracker.stages['svm']
-                    except Exception as e:
-                        logger.warning(f"\n   ⚠️ SVM enforcement failed: {str(e)}")
-                        logger.info(f"   Continuing with BiasClean-only mitigation...")
-                        svm_validation = {
-                            'svm_error': str(e),
-                            'svm_applied': False
-                        }
-                        self.svm_gate = {
-                            'accepted': False,
-                            'reason': f'SVM enforcement raised an exception before a result could be gated: {e}',
-                            'svm_method_used': None,
-                            'new_reversals': [],
-                        }
-                        # Use rebalanced data as final output
-                        self.corrected_df['biasclean_target'] = self.corrected_df[final_target].copy()
-                        self.corrected_df['svm_fair_target'] = self.corrected_df[final_target].copy()
-                        stage_tracker.stages['final'] = stage_tracker.stages['rebalanced']
-                else:
-                    logger.info(f"\n   ⏸️  SVM DISABLED - USING REBALANCED PREDICTIONS")
-                    svm_validation = {
-                        'svm_applied': False,
-                        'reason': 'Using rebalanced predictions directly',
-                        'post_svm_bias_score': self.engine.score(self.corrected_df, final_target)
-                    }
-                    self.svm_gate = {
-                        'accepted': None,
-                        'reason': 'SVM disabled -- gate not applicable.',
-                        'svm_method_used': None,
-                        'new_reversals': [],
-                    }
-                    # Use rebalanced data as final output (no SVM corruption)
-                    self.corrected_df['biasclean_target'] = self.corrected_df[final_target].copy()
-                    self.corrected_df['svm_fair_target'] = self.corrected_df[final_target].copy()  # Same as rebalanced
-                    logger.info(f"   ✓ Final bias score: {svm_validation['post_svm_bias_score']:.4f}")
-
-                    # v2.7: Record stage with rebalanced data
-                    stage_tracker.record_stage(
-                        'svm',
-                        self.corrected_df,  # Using rebalanced data
-                        feature_map,
-                        'svm_fair_target',
-                        self.engine,
-                        svm_validation['post_svm_bias_score'],
-                        confidence_calculator
-                    )
-                    stage_tracker.stages['final'] = stage_tracker.stages['svm']
+                # v2.7: Record stage with rebalanced data
+                stage_tracker.record_stage(
+                    'svm',
+                    self.corrected_df,  # Using rebalanced data
+                    feature_map,
+                    'svm_fair_target',
+                    self.engine,
+                    svm_validation['post_svm_bias_score'],
+                    confidence_calculator
+                )
+                stage_tracker.stages['final'] = stage_tracker.stages['svm']
 
                 # BUG FIX (v3.7.2): validation['final_disparities'] (and the
                 # fairness_improvement / absolute_disparity_reduction derived
@@ -9220,6 +8877,9 @@ class UniversalBiasClean:
                 "pre_svm_bias_score": self.results.get("svm_validation", {}).get("pre_svm_bias_score"),
                 "post_svm_bias_score": self.results.get("svm_validation", {}).get("post_svm_bias_score"),
                 "worsened_fairness": self.results.get("svm_validation", {}).get("svm_worsened_fairness", False),
+                # v3.11.0 (R9): present only when the SVM stage was requested;
+                # the stage is withdrawn, so the request is recorded, not run
+                **({"withdrawn": True} if self.enable_svm else {}),
             },
             # v3.3.0: Smart SVM validation gate. "accepted": True means the
             # SVM/ExponentiatedGradient result was used as the final stage;
