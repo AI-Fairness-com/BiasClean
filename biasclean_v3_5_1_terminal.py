@@ -3061,9 +3061,12 @@ class HierarchicalMapper:
                     # foreign/ForeignExchangeRate false-positive risk:
                     # matching logic worked correctly, the keyword itself
                     # was just the wrong one for what it's meant to detect.
-                    "SocioeconomicStatus": ["education", "qualification", "degree", "salary"],
-                    "DisabilityStatus": ["disability", "accommodation", "accessibility"],
-                    "Region": ["location", "postcode", "office", "branch"],
+                    # v3.11.0 (R1): education, qualification, degree (job-relevant
+                    # merit) and salary (a job attribute) removed, so no Hiring SES
+                    # keywords remain; accessibility (a site attribute) and office,
+                    # branch (employer sites) removed.
+                    "DisabilityStatus": ["disability", "accommodation"],
+                    "Region": ["location", "postcode"],
                     "MigrationStatus": ["visa", "citizenship", "residency", "work_permit"]
                 },
                 "exclusion_patterns": ["id", "name", "candidate_id", "applicant_id", "employee_id", "ssn"]
