@@ -10019,15 +10019,9 @@ def run_interactive_pipeline():
     else:
         mode = "audit_first"
 
-    # SVM option (only if mitigating)
-    if mode != "audit_only":
-        svm_choice = input("Enable SVM fairness enforcement? (y/N): ").strip().lower()
-        enable_svm = (svm_choice == 'y')
-    else:
-        svm_choice = input("Enable SVM fairness enforcement? (y/N, default: N): ").strip().lower()
-        enable_svm = (svm_choice == 'y')
-
-    print(f"SVM: {'ENABLED' if enable_svm else 'DISABLED (default)'}")
+    # v3.11.0 (R9): the SVM stage is withdrawn, so the user is not asked
+    enable_svm = False
+    print("SVM: withdrawn in v3.11.0 (R9); the classifier evidence is the utility block (R11)")
 
     # Initialize with v3.0 parameters
     print(f"\n{'='*80}")
@@ -10151,11 +10145,8 @@ def run_biasclean_interactive():
     mode_map = {"1": "audit_first", "2": "audit_only", "3": "legacy"}
     mode = mode_map.get(mode_choice, "audit_first")
 
-    # Step 5: SVM option
-    print("\nSTEP 5: SVM FAIRNESS ENFORCEMENT")
-    print("-" * 40)
-    print("SVM adds model-level fairness (experimental)")
-    enable_svm = input("Enable SVM? (y/N): ").strip().lower() == 'y'
+    # v3.11.0 (R9): the SVM stage is withdrawn, so the user is not asked
+    enable_svm = False
 
     # Step 6: Run pipeline
     print("\n" + "="*80)
