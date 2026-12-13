@@ -7259,7 +7259,7 @@ class UniversalBiasClean:
             # last-approved-wins overwrite -- see that method's
             # docstring for the real-data cases this fixes.
             feature_map = self._select_best_column_per_feature(self.approved_mappings)
-
+            self.column_candidates = self._rank_column_candidates(self.approved_mappings)
             # v3.5.0: feature_map is ONE column per canonical feature.
             # Real-data finding: this left the raw numeric 'age' column
             # completely unexcluded from the SVM's own predictor set -- a
