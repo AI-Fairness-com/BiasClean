@@ -3183,6 +3183,25 @@ class HierarchicalMapper:
         spaced_name = re.sub(r'(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])', ' ', column_name)
         col_lower = spaced_name.lower()
 
+        # v3.11.0 (R1): a column whose name marks it as a share or ratio
+        # (pct, percent, ratio, rate, share) records an amount, not a
+        # person's characteristic, so it is never mapped as a protected
+        # attribute in any tier. Real cases: German Credit's
+        # InstallmentRatePctOfDisposableIncome matched SES through
+        # "income"; Communities' racePct*/agePct* area shares matched
+        # Ethnicity and Age; PctBornSameState matched Region.
+        share = re.search(
+            r'(?:^|[^a-z0-9])(pct|percent|percentage|ratio|ratios|rate|rates|share|shares)(?:$|[^a-z])',
+            col_lower)
+        if share:
+            return {
+                "feature": None,
+                "confidence": 0.20,
+                "tier": "unknown",
+                "justification": f"Share or ratio column ('{share.group(1)}'): an amount, "
+                                 f"not a person's characteristic -- not mapped",
+            }
+
         # TIER 1: Universal attributes (highest priority)
         for feature, config in self.universal_ontology.items():
             for pattern in config["patterns"]:
