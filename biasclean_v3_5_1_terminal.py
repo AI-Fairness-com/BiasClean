@@ -3023,8 +3023,12 @@ class HierarchicalMapper:
                     # a loan-structuring ratio, not a genuine wealth proxy
                     # (see the "0.0000 bias, 0.00% improvement" first-run
                     # result on a dataset famous for real, documented bias).
-                    "SocioeconomicStatus": ["income", "salary", "debt", "balance", "asset", "liability", "savings", "property", "housing", "employment", "job"],
-                    "Region": ["postcode", "zipcode", "state", "county", "branch"],
+                    # v3.11.0 (R1): debt, balance, asset, liability (credit-risk
+                    # measures) and branch (the lender's site) removed; savings,
+                    # property (wealth) and job (occupation, the basis of NS-SEC)
+                    # kept. Every domain-tier match now needs user confirmation.
+                    "SocioeconomicStatus": ["income", "salary", "employment", "housing", "savings", "property", "job"],
+                    "Region": ["postcode", "zipcode", "state", "county"],
                     # v3.10.6: added foreign_worker/foreign_national/
                     # foreign_born (open item 4). Root cause: German
                     # Credit's own ForeignWorker column -- a real,
