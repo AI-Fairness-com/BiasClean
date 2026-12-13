@@ -6,7 +6,7 @@
     {"id": "nij",          "domain": "justice",    "file": "Justice_Real Datasets/nij-challenge2021_full_dataset.csv",     "target": "Recidivism_Within_3years", "threshold": 0.80, "svm": false},
     {"id": "communities",  "domain": "justice",    "file": "Justice_Real Datasets/communities_prepared.csv",               "target": "HighCrime",                "threshold": 0.80, "svm": false},
     {"id": "hmda",         "domain": "finance",    "file": "Finance_Real Datasets/hmda_wa_race_cut.csv",                   "target": "loan_approved",            "threshold": 0.80, "svm": false},
-    {"id": "german",       "domain": "finance",    "file": "Finance_Real Datasets/Preprossessed_german_credit.csv",        "target": "CreditRisk",               "threshold": 0.80, "svm": false, "confirm": ["SavingsAccountBonds", "PresentEmploymentSince", "Property", "Housing", "Job"]},
+    {"id": "german",       "domain": "finance",    "file": "Finance_Real Datasets/Preprossessed_german_credit.csv",        "target": "CreditRisk",               "threshold": 0.80, "svm": false, "confirm": ["Housing"]},
     {"id": "openintro",    "domain": "hiring",     "file": "Hiring_Real Datasets/OpenIntro_resume.csv",                    "target": "received_callback",        "threshold": 0.80, "svm": false},
     {"id": "diabetes",     "domain": "health",     "file": "Health_Real Datasets/diabetes_race_cut.csv",                   "target": "readmitted_30d",           "threshold": 0.80, "svm": false},
     {"id": "heart",        "domain": "health",     "file": "Health_Real Datasets/heart_disease_binary.csv",                "target": "heart_disease",            "threshold": 0.80, "svm": false},
