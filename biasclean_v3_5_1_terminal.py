@@ -26,10 +26,21 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.3
+Version: 3.11.4
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.3: 14 December 2026
+Date: January 2026 (first release); version 3.11.4: 14 December 2026
+
+Changelog (3.11.3 -> 3.11.4): R16, A TARGET NEEDS TWO OUTCOMES (D14).
+Found by the large-dataset trial: Oklahoma City's citation_issued is
+TRUE on all 945,107 rows, yet the run ended YELLOW, "recommended",
+with every group rate 1.0 and a score of 0.0. The target check tested
+only the smallest class present, so a single class of any size passed
+the 50-row floor (true/false and 0/1 targets; text targets were already
+stopped). R16: the target must hold both outcomes, each in at least 50
+rows; otherwise the run stops before any analysis, naming the counts.
+Tests R16a-c. No dataset in the 12-dataset batch has a one-outcome
+target, so batch results are unchanged apart from the version.
 
 Changelog (3.11.2 -> 3.11.3): R15, A FOLD THRESHOLD NEVER SITS ON A
 TRAINING SCORE (D13). Found by the native-vs-Docker agreement check:
@@ -2066,7 +2077,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.3"
+__version__ = "3.11.4"
 
 # ============================================================================
 
@@ -2471,10 +2482,19 @@ def _check_target_coverage(non_null: pd.Series, column: str) -> None:
     already being represented as 0/1 or bool.
     """
     counts = non_null.value_counts()
-    if len(counts) == 0:
-        min_class_size = 0
-    else:
-        min_class_size = int(counts.min())
+    # v3.11.4 (R16): a target needs both outcomes. value_counts() lists
+    # only the values present, so one class of any size used to pass the
+    # floor below (Oklahoma City: citation_issued TRUE on all 945,107 rows).
+    if len(counts) == 1:
+        raise ValueError(
+            f"Target column '{column}' has only one outcome "
+            f"('{counts.index[0]}' in all {int(counts.iloc[0])} non-missing "
+            f"rows). BiasClean compares the rate of one outcome between "
+            f"groups, so the target needs both outcomes, each in at least "
+            f"{MIN_TARGET_CLASS_SIZE} rows. Pick a target column whose "
+            f"values vary."
+        )
+    min_class_size = int(counts.min()) if len(counts) else 0
     if min_class_size < MIN_TARGET_CLASS_SIZE:
         raise ValueError(
             f"Target column '{column}' has only {len(non_null)} non-missing "
