@@ -26,10 +26,26 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.7
+Version: 3.11.8
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.7: 14 December 2026
+Date: January 2026 (first release); version 3.11.8: 14 December 2026
+
+Changelog (3.11.7 -> 3.11.8): R20, ONLY WHAT RAN IS REPORTED (D18). The
+SVM stage was withdrawn in 3.11.0 (R9), yet every run still recorded a
+stage named svm in stage_bias_scores (a copy of the rebalanced score),
+an svm_gate block ("SVM disabled -- gate not applicable"), after_svm
+entries in reversal_checks and an svm_enforcement block with a
+post_svm_bias_score, and the console announced "SVM FAIRNESS
+ENFORCEMENT" and "SVM DISABLED". A reader could take any of these for
+an SVM result. R20: audit_trail.json has no svm_gate block, no svm
+stage and no after_svm entries; svm_enforcement is exactly
+{"withdrawn": true, "requested": true or false, "applied": false}; the
+final stage is the rebalanced stage; the console and the interactive
+menu name no SVM stage, apart from R9's withdrawal line when SVM is
+requested; the web form no longer offers SVM. Tests R20a-c. Batch:
+scores, weights, delivered files and decisions unchanged; only the SVM
+fields change.
 
 Changelog (3.11.6 -> 3.11.7): R19, A FIT COUNTS ONLY WHEN THE SOLVER
 REPORTS CONVERGENCE (D17). Found by the North Carolina trial: each
@@ -2128,7 +2144,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.7"
+__version__ = "3.11.8"
 
 # ============================================================================
 
@@ -7127,7 +7143,7 @@ class ReportGenerator:
             # Sampling attribution
             sampling_export = enhanced_analysis.get('sampling_attribution_export', {})
             if sampling_export:
-                logger.info(f"Sampling attribution:  Tracked rebalancing and SVM changes")
+                logger.info(f"Sampling attribution:  Tracked rebalancing changes")
 
             # Trade-off analysis
             trade_offs = enhanced_analysis.get('trade_off_analysis', {})
@@ -8255,7 +8271,7 @@ class UniversalBiasClean:
             # ============================================================================
             if diagnostic_results["requires_mitigation"]:
                 logger.info(f"\n{'='*80}")
-                logger.info("PHASE 7: WEIGHT-PRIORITIZED BIAS MITIGATION + SVM FAIRNESS ENFORCEMENT")
+                logger.info("PHASE 7: WEIGHT-PRIORITIZED BIAS MITIGATION")
                 logger.info(f"{'='*80}")
 
                 logger.info(f"   Applying weight-prioritized rebalancing...")
@@ -8426,34 +8442,19 @@ class UniversalBiasClean:
                 if self.enable_svm:
                     logger.warning(f"\n   ⏸️  SVM STAGE WITHDRAWN IN v3.11.0 (R9): request recorded, not run. "
                                    f"The classifier evidence is the utility block (R11).")
-                logger.info(f"\n   ⏸️  SVM DISABLED - USING REBALANCED PREDICTIONS")
                 svm_validation = {
                     'svm_applied': False,
                     'reason': 'Using rebalanced predictions directly',
                     'post_svm_bias_score': self.engine.score(self.corrected_df, final_target)
-                }
-                self.svm_gate = {
-                    'accepted': None,
-                    'reason': 'SVM disabled -- gate not applicable.',
-                    'svm_method_used': None,
-                    'new_reversals': [],
                 }
                 # Use rebalanced data as final output (no SVM corruption)
                 self.corrected_df['biasclean_target'] = self.corrected_df[final_target].copy()
                 self.corrected_df['svm_fair_target'] = self.corrected_df[final_target].copy()  # Same as rebalanced
                 logger.info(f"   ✓ Final bias score: {svm_validation['post_svm_bias_score']:.4f}")
 
-                # v2.7: Record stage with rebalanced data
-                stage_tracker.record_stage(
-                    'svm',
-                    self.corrected_df,  # Using rebalanced data
-                    feature_map,
-                    'svm_fair_target',
-                    self.engine,
-                    svm_validation['post_svm_bias_score'],
-                    confidence_calculator
-                )
-                stage_tracker.stages['final'] = stage_tracker.stages['svm']
+                # v3.11.8 (R20): the final stage is the rebalanced stage; no
+                # stage named svm is recorded, since none ran
+                stage_tracker.stages['final'] = stage_tracker.stages['rebalanced']
 
                 # BUG FIX (v3.7.2): validation['final_disparities'] (and the
                 # fairness_improvement / absolute_disparity_reduction derived
@@ -9507,28 +9508,13 @@ class UniversalBiasClean:
             # v3.11.0 (R1, decision B): domain-tier matches awaiting the
             # user's confirmation; none of them was used in this run.
             "pending_confirmation": getattr(self, "pending_confirmation", []),
-            # Surfaces the SVM regression check in the machine-readable
-            # output itself, not just a console line that scrolls by --
-            # a no-code user reading only audit_trail.json/report.pdf
-            # (not the terminal log) needs to be able to see that SVM
-            # enforcement made the measured bias score worse, since
-            # "bias_scores.final" now reflects the post-SVM number too.
+            # v3.11.8 (R20): the SVM stage is withdrawn (R9), so only the
+            # request is recorded; no SVM score, stage or gate is reported.
             "svm_enforcement": {
-                "applied": self.results.get("svm_validation", {}).get("svm_applied", False),
-                "pre_svm_bias_score": self.results.get("svm_validation", {}).get("pre_svm_bias_score"),
-                "post_svm_bias_score": self.results.get("svm_validation", {}).get("post_svm_bias_score"),
-                "worsened_fairness": self.results.get("svm_validation", {}).get("svm_worsened_fairness", False),
-                # v3.11.0 (R9): present only when the SVM stage was requested;
-                # the stage is withdrawn, so the request is recorded, not run
-                **({"withdrawn": True} if self.enable_svm else {}),
+                "withdrawn": True,
+                "requested": bool(self.enable_svm),
+                "applied": False,
             },
-            # v3.3.0: Smart SVM validation gate. "accepted": True means the
-            # SVM/ExponentiatedGradient result was used as the final stage;
-            # False means it was rejected and the pipeline fell back to the
-            # rebalanced-stage predictions instead -- "reason" explains why,
-            # "new_reversals" lists any protected feature where SVM flipped
-            # who is disadvantaged in a way rebalancing alone did not.
-            "svm_gate": getattr(self, "svm_gate", {}),
             # v3.4.0: rebalancing-stage Fairness Regulator backstop.
             # "accepted": True means no reversal survived the proactive
             # clip; False means one did and needs manual review (see
@@ -9543,16 +9529,12 @@ class UniversalBiasClean:
             # v3.2.0: did the SAME group stay disadvantaged before vs. after
             # mitigation, per protected feature? (None = not enough groups
             # with enough samples to tell.) "after_rebalancing" reflects the
-            # rebalancing-only stage; "after_svm" is only populated when SVM
-            # enforcement actually ran, compared against the ORIGINAL
-            # pre-mitigation data.
+            # rebalancing stage, the only one (v3.11.8, R20: no SVM stage).
             "reversal_checks": {
                 feature: {
                     "after_rebalancing": getattr(self, "reversal_checks", {}).get(feature),
-                    "after_svm": getattr(self, "svm_reversal_checks", {}).get(feature),
                 }
-                for feature in set(list(getattr(self, "reversal_checks", {}).keys())
-                                    + list(getattr(self, "svm_reversal_checks", {}).keys()))
+                for feature in set(list(getattr(self, "reversal_checks", {}).keys()))
             },
         }
 
@@ -10461,7 +10443,6 @@ def run_interactive_pipeline():
     print("✨ v3.0 NEW FEATURES:")
     print("  • Pre-mitigation audit with traffic-light recommendation")
     print("  • Audit-first, legacy, and audit-only modes")
-    print("  • Configurable SVM fairness enforcement")
     print("  • Governance reporting for decision-makers")
     print()
 
@@ -10662,7 +10643,6 @@ def run_interactive_pipeline():
 
     # v3.11.0 (R9): the SVM stage is withdrawn, so the user is not asked
     enable_svm = False
-    print("SVM: withdrawn in v3.11.0 (R9); the classifier evidence is the utility block (R11)")
 
     # Initialize with v3.0 parameters
     print(f"\n{'='*80}")
