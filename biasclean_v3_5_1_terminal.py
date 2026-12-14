@@ -21,15 +21,45 @@ Features:
 ---------
 - Pre-mitigation audit with traffic-light governance (🟢🟡🔴)
 - Domain-specific weight frameworks based on UK regulatory priorities
-- Integrity-constrained rebalancing
-- Optional SVM fairness enforcement
+- Joint correction by row weights (entropy balancing), all features in one step
+- Accuracy cost reported beside the fairness gain (reference classifier AUC)
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.10.10
+Version: 3.11.0
 License: Open Source
 Author: Hamid Tavakoli
 Date: January 2026
+
+Changelog (3.10.10 -> 3.11.0): BEHAVIOUR SPECIFICATION RELEASE. Each
+change below is a written rule (R1-R11) with a test in
+tests/test_rules.py that failed on the 3.10.10 baseline (8c92444) for
+the reason the rule states; every change in the batch output
+(validation/run_batch.py, 12 datasets, Audit-First and Legacy) is
+explained in the specification's records (BiasClean v3.11.0 behaviour
+specification, 13 Dec 2026).
+- R1, R2: protected columns are mapped by name and values only, never
+  by their link to the outcome; legitimate predictors (criminal
+  history, clinical factors, qualifications, firm size, campaign
+  resources) are no longer mapped; among several candidates the
+  choice is by data quality, and the runners-up are reported.
+- R3, R8: groups of 50 rows or more are corrected, 10-49 measured and
+  reported, under 10 named as too small to measure; every group not
+  corrected is listed with its reason in report.pdf and
+  audit_trail.json, and the headline compares correctable groups only.
+- R4, R5, R6: all features are corrected in one step by row weights
+  closest to 1 (entropy balancing); the output keeps every original
+  row and adds a sample_weight column. A reversal is a crossing of the
+  overall rate, never a change of the lowest group's name; the fuse
+  excludes one feature at a time and reports any drift.
+- R7: each disparity is measured around the overall rate, corrected
+  for sampling noise, with a bootstrap 95% interval.
+- R9: the SVM stage is withdrawn; enable_svm=True gives the SVM-off run
+  and is recorded as withdrawn. 3.10.10 SVM results are reproducible
+  from 8c92444.
+- R11: each run reports the cross-validated AUC of a fixed reference
+  classifier before and after correction, with per-group TPR and FPR.
+R10 (Audit-First as the reference mode) is met by the batch runner.
 
 Changelog (3.10.9 -> 3.10.10): SVM-REJECTION NARRATIVE FIX. Found
 during the post-v3.10.9 full re-validation sweep, real-data cases on
@@ -1992,7 +2022,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.10.10"
+__version__ = "3.11.0"
 
 # ============================================================================
 
