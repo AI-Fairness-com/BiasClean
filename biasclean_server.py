@@ -97,7 +97,6 @@ def analyze():
         domain = request.form.get('domain', 'justice')
         target_column = request.form.get('target_column', '').strip()
         mode = request.form.get('mode', 'audit_first')
-        enable_svm = request.form.get('enable_svm', 'false').lower() == 'true'
 
         # Required as of pipeline v3.10.1 -- BiasClean does not
         # auto-detect the target/outcome column (see that version's
@@ -130,7 +129,6 @@ def analyze():
         print(f"Domain: {domain}")
         print(f"Mode: {mode}")
         print(f"Target: {target_column}")
-        print(f"SVM: {enable_svm}")
         print(f"{'='*80}\n")
         
         # Load CSV -- delimiter-auto-detecting (see smart_read_csv in the
@@ -157,8 +155,7 @@ def analyze():
             # Initialize pipeline
             pipeline = UniversalBiasClean(
                 domain=domain,
-                mode=mode,
-                enable_svm=enable_svm
+                mode=mode
             )
 
             # Process dataset
@@ -182,7 +179,6 @@ def analyze():
         response_data = {
             'success': True,
             'mode': mode,
-            'svm_enabled': enable_svm,
             'timestamp': timestamp,
             'run_id': run_id
         }
