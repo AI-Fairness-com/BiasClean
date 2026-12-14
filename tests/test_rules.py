@@ -26,6 +26,9 @@ Fields that do not exist in the baseline and that these tests define:
   svm_enforcement.withdrawn  true when the SVM stage was requested; the
                              stage is withdrawn in v3.11.0      (R9)
   biasclean_results/corrected_dataset.csv  the delivered file  (R12)
+  features.<F>.worst_groups_tied_initial / _final, and
+  features.<F>.ci_significance_*.worst_groups_tied   tied groups (R13)
+  utility.fold_detail[k].convergence                 fits converged (R14)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -735,6 +738,121 @@ class R12_DeliveredFile(unittest.TestCase):
             with self.subTest("every row is a copy of an input row"):
                 self.assertEqual(foreign, 0, "%d of %d rows are not input rows" % (foreign, len(delivered)))
 
+
+# ---------------------------------------------------------------------------
+# R13  Ties in the worst group (D11)
+# ---------------------------------------------------------------------------
+
+class _NoisyWeights(object):
+    """Multiplies every R4 weight by (1 + scale * noise), the size of the
+    differences two platforms' arithmetic can leave in a solved weight."""
+
+    def __init__(self, scale, seed):
+        self.scale, self.seed = scale, seed
+
+    def __enter__(self):
+        self._base = bc.BiasCleanEngine.__dict__["_solve_joint_weights"]
+        base, scale, seed = self._base, self.scale, self.seed
+
+        def noisy(engine, *args, **kwargs):
+            sol = base(engine, *args, **kwargs)
+            w = np.asarray(sol["weights"], dtype=float)
+            noise = np.random.default_rng(seed).standard_normal(len(w))
+            return dict(sol, weights=w * (1.0 + scale * noise))
+
+        bc.BiasCleanEngine._solve_joint_weights = noisy
+        return self
+
+    def __exit__(self, *exc):
+        bc.BiasCleanEngine._solve_joint_weights = self._base
+        return False
+
+
+class R13_WorstGroupTies(unittest.TestCase):
+    """R13 (D11): group deviations within 1e-5 (the R4 solver's precision
+    on rates) of the largest are tied; worst_group_* is the first tied group
+    by name and worst_groups_tied_* lists them all. In the CI-significance
+    block, non-reference groups whose rates are within 1e-5 of the worst
+    group's rate are tied, with the same naming rule."""
+
+    @staticmethod
+    def _data():
+        """White 2,000 rows at 0.30, Black and Hispanic 500 each at 0.60:
+        overall rate 0.40, so correction leaves every group on its
+        0.5-point bound (deviation 0.005), and Black and Hispanic at the
+        same rate."""
+        rng = np.random.RandomState(13)
+        parts = []
+        for race, n, rate in (("White", 2000, 0.30), ("Black", 500, 0.60), ("Hispanic", 500, 0.60)):
+            k = int(round(n * rate))
+            parts.append(pd.DataFrame({"race": [race] * n, "is_recid": [1] * k + [0] * (n - k)}))
+        df = pd.concat(parts, ignore_index=True)
+        df["sex"] = rng.choice(["M", "F"], len(df))
+        return df.sample(frac=1.0, random_state=13).reset_index(drop=True)
+
+    def test_R13a_tied_groups_listed_and_named_by_rule(self):
+        run = run_pipeline(self._data(), "justice", "is_recid")
+        f = run.feature("Ethnicity")
+        with self.subTest("all three groups tied after correction"):
+            self.assertEqual(f.get("worst_groups_tied_final"), ["Black", "Hispanic", "White"])
+        with self.subTest("worst group is the first tied group by name"):
+            self.assertEqual(f.get("worst_group_final"), "Black")
+        ci = f.get("ci_significance_final") or {}
+        with self.subTest("CI block: Black and Hispanic tied"):
+            self.assertEqual(ci.get("worst_groups_tied"), ["Black", "Hispanic"])
+        with self.subTest("CI block: worst group is the first by name"):
+            self.assertEqual(ci.get("worst_group"), "Black")
+
+    def test_R13b_label_does_not_depend_on_arithmetic_noise(self):
+        """Weights perturbed by relative 1e-9 (two seeds) give the same
+        worst groups as the unperturbed run."""
+        df = self._data()
+        labels = []
+        for seed in (None, 1, 2, 3):
+            if seed is None:
+                run = run_pipeline(df, "justice", "is_recid")
+            else:
+                with _NoisyWeights(1e-9, seed):
+                    run = run_pipeline(df, "justice", "is_recid")
+            f = run.feature("Ethnicity")
+            labels.append((f.get("worst_group_final"),
+                           (f.get("ci_significance_final") or {}).get("worst_group")))
+        with self.subTest("same worst groups under noise"):
+            self.assertEqual(len(set(labels)), 1, "labels %r" % labels)
+
+
+# ---------------------------------------------------------------------------
+# R14  Fitted models run to convergence (D12)
+# ---------------------------------------------------------------------------
+
+class R14_ClassifierConvergence(unittest.TestCase):
+    """R14 (D12): every logistic regression the pipeline fits stops only
+    at its optimum (tol 1e-10, at most 1,000 iterations), so the reference
+    classifier's results do not depend on arithmetic noise in its inputs.
+    Checked on Communities and Crime with its 89 fixed predictors
+    (validation/datasets.json), the real case where the default stopping
+    rule (tol 1e-4) moved per-fold AUCs by up to 1.5e-4 between platforms."""
+
+    def test_R14_reference_classifier_insensitive_to_weight_noise(self):
+        """Per-fold AUCs move by no more than 1e-9 when the R4 weights
+        change by relative 1e-7; no fit stops at the iteration limit."""
+        import json
+        settings_path = os.path.join(os.path.dirname(DATA_ROOT), "..", "validation", "datasets.json")
+        with open(settings_path, "r", encoding="utf-8") as f:
+            predictors = json.load(f)["predictors"]["communities"]
+        path = os.path.join(DATA_ROOT, "Justice_Real Datasets", "communities_prepared.csv")
+        base = run_pipeline(path, "justice", "HighCrime", utility_predictors=predictors)
+        with _NoisyWeights(1e-7, 1):
+            noisy = run_pipeline(path, "justice", "HighCrime", utility_predictors=predictors)
+        u0, u1 = base.audit.get("utility") or {}, noisy.audit.get("utility") or {}
+        a0 = np.asarray((u0.get("auc_corrected") or {}).get("by_fold") or [np.nan])
+        a1 = np.asarray((u1.get("auc_corrected") or {}).get("by_fold") or [np.nan])
+        with self.subTest("corrected AUC measured on every fold"):
+            self.assertEqual(len(a0), 5)
+        with self.subTest("per-fold AUC unchanged by 1e-7 weight noise"):
+            self.assertLessEqual(float(np.max(np.abs(a1 - a0))), 1e-9)
+        with self.subTest("no fit stopped at the iteration limit"):
+            self.assertEqual(u0.get("convergence_warnings"), 0)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
