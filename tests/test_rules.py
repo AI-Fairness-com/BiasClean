@@ -33,6 +33,7 @@ Fields that do not exist in the baseline and that these tests define:
   (no audit trail)                                   run stops on a one-outcome target (R16)
   (pipeline object, memory)                          unused columns never held whole (R17)
   (delivered file, multi-block read)                 types as a whole-file read (R17d)
+  (function _wmean)                                  weighted rate exactly rounded (R18)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -1100,6 +1101,32 @@ class R17d_ChunkedReadKeepsWholeFileTypes(unittest.TestCase):
         bad = [i + 1 for i, (got, want) in enumerate(zip(rows, self.expected[1:])) if got != want]
         self.assertEqual(bad, [], "%d rows differ from the whole-file read, first: %s"
                          % (len(bad), bad[:5]))
+
+
+class R18_WeightedRateDependsOnlyOnValues(unittest.TestCase):
+    """R18 (D16), function-level (approved exception, like R11b-c and R15):
+    a weighted group rate is the exactly rounded sum of w * y divided by the
+    exactly rounded sum of w, so it depends only on the values, never on the
+    BLAS library, the processor, the row order or where the arrays sit in
+    memory. One weight of 2**53 followed by 2,000 weights of 1.0, the first
+    1,001 rows with outcome 1: a floating-point sum that meets 2**53 first
+    drops ones (2**53 + 1 rounds back to 2**53), so a plain dot product or
+    sum is not exact here. The reference is exact rational arithmetic
+    (fractions.Fraction), each sum rounded once, then divided. On 3.11.5,
+    _wmean (np.dot / ndarray.sum) gives 0.9999999999998836 instead of
+    0.999999999999889. Reordering the rows must not change the rate."""
+
+    def test_R18_weighted_rate_is_exactly_rounded(self):
+        from fractions import Fraction
+        w = np.array([2.0 ** 53] + [1.0] * 2000)
+        y = np.array([1.0] * 1001 + [0.0] * 1000)
+        numerator = float(sum(Fraction(a) * Fraction(b) for a, b in zip(w, y)))
+        denominator = float(sum(Fraction(a) for a in w))
+        want = numerator / denominator
+        sub = pd.DataFrame({bc.WEIGHT_COLUMN: w, "y": y})
+        self.assertEqual(bc._wmean(sub, "y"), want)
+        reordered = sub.iloc[::-1].reset_index(drop=True)
+        self.assertEqual(bc._wmean(reordered, "y"), want)
 
 
 if __name__ == "__main__":
