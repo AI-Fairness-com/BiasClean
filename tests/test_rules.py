@@ -25,6 +25,7 @@ Fields that do not exist in the baseline and that these tests define:
                                                                (R11)
   svm_enforcement.withdrawn  true when the SVM stage was requested; the
                              stage is withdrawn in v3.11.0      (R9)
+  biasclean_results/corrected_dataset.csv  the delivered file  (R12)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -34,6 +35,7 @@ by a fixed stub, BiasCleanEngine._r5_violations(..., features=[...]) ->
 {feature: size of violation}.
 """
 
+import tempfile
 import unittest
 
 import numpy as np
@@ -632,6 +634,106 @@ class R11_Utility(unittest.TestCase):
                 self.assertEqual((c.get("excluded") or {}).get(column), reason)
         with self.subTest("near-copy of the outcome flagged, score not"):
             self.assertEqual(c.get("warnings"), {"outcome_copy": "possible_leakage"})
+
+
+# ---------------------------------------------------------------------------
+# R12  The delivered file is the user's data (D10)
+# ---------------------------------------------------------------------------
+
+class R12_DeliveredFile(unittest.TestCase):
+    """R12 (D10): corrected_dataset.csv holds the user's own values: every
+    input column, in the input's order, each value and type as in the
+    input file (decimals read exactly), plus sample_weight as the last
+    column when a correction was made. Working values (Age and SES bands,
+    the 0/1 target) never reach it. Under a legacy resampling method
+    every delivered row is an exact copy of an input row."""
+
+    @staticmethod
+    def _write(df):
+        folder = tempfile.mkdtemp(prefix="biasclean_r12_")
+        path = os.path.join(folder, "input.csv")
+        df.to_csv(path, index=False)
+        return path
+
+    @staticmethod
+    def _read(path):
+        return pd.read_csv(path, float_precision="round_trip")
+
+    @staticmethod
+    def _corrected_path(run):
+        return os.path.join(run.folder, "biasclean_results", "corrected_dataset.csv")
+
+    @staticmethod
+    def _data(text_target=False):
+        """Ages 18-80 as whole numbers (so Age is banded inside the
+        pipeline), a decimal score written with 17 significant digits,
+        and an outcome that differs by race (so a correction is made)."""
+        rng = np.random.RandomState(12)
+        n = 3000
+        race = rng.choice(["A", "B"], n)
+        y = binary_outcome(rng, np.where(race == "A", 0.30, 0.60))
+        df = pd.DataFrame({
+            "race": race,
+            "sex": rng.choice(["M", "F"], n),
+            "age": rng.randint(18, 81, n),
+            "score": rng.random_sample(n),
+            "is_recid": y,
+        })
+        if text_target:
+            df["is_recid"] = np.where(y == 1, "yes", "no")
+        return df
+
+    def _check_same_values(self, run, path):
+        original = self._read(path)
+        delivered = self._read(self._corrected_path(run))
+        weighted = bc.WEIGHT_COLUMN in delivered.columns
+        with self.subTest("a correction was made (sample_weight present)"):
+            self.assertTrue(weighted)
+        with self.subTest("sample_weight is the last column"):
+            self.assertEqual(list(delivered.columns)[-1], bc.WEIGHT_COLUMN)
+        values = delivered.drop(columns=[bc.WEIGHT_COLUMN]) if weighted else delivered
+        with self.subTest("input columns, in the input's order"):
+            self.assertEqual(list(values.columns), list(original.columns))
+        for col in original.columns:
+            if col not in values.columns:
+                continue
+            with self.subTest("%s: same type" % col):
+                self.assertEqual(str(values[col].dtype), str(original[col].dtype))
+            with self.subTest("%s: same values" % col):
+                differ = int((values[col].astype(str) != original[col].astype(str)).sum())
+                self.assertEqual(differ, 0, "%d of %d values differ" % (differ, len(original)))
+
+    def test_R12a_numeric_target_banded_age_and_decimals_kept(self):
+        """A 0/1 whole-number target stays whole numbers, Age keeps its
+        ages (not its bands), and 17-digit decimals keep every digit."""
+        path = self._write(self._data())
+        run = run_pipeline(path, "justice", "is_recid")
+        self._check_same_values(run, path)
+
+    def test_R12b_text_target_keeps_its_labels(self):
+        """A yes/no target is delivered as yes/no, not as 0/1."""
+        path = self._write(self._data(text_target=True))
+        run = run_pipeline(path, "justice", "is_recid")
+        self._check_same_values(run, path)
+
+    def test_R12c_legacy_resampling_delivers_copies_of_input_rows(self):
+        """Under the legacy reweighing method (rows resampled), every
+        delivered row is an exact copy of an input row, with the input's
+        columns and types."""
+        path = self._write(self._data())
+        run = run_pipeline(path, "justice", "is_recid", rebalance_method="reweighing")
+        original = self._read(path)
+        delivered = self._read(self._corrected_path(run))
+        with self.subTest("input columns, in the input's order"):
+            self.assertEqual(list(delivered.columns), list(original.columns))
+        with self.subTest("same types"):
+            self.assertEqual([str(t) for t in delivered.dtypes], [str(t) for t in original.dtypes])
+        if list(delivered.columns) == list(original.columns):
+            rows_in = set(original.astype(str).itertuples(index=False, name=None))
+            foreign = sum(1 for r in delivered.astype(str).itertuples(index=False, name=None)
+                          if r not in rows_in)
+            with self.subTest("every row is a copy of an input row"):
+                self.assertEqual(foreign, 0, "%d of %d rows are not input rows" % (foreign, len(delivered)))
 
 
 if __name__ == "__main__":

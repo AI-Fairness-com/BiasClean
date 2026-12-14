@@ -83,18 +83,23 @@ class Run(object):
         return " ".join(text.split())
 
 
-def run_pipeline(df, domain, target, mode="legacy", threshold=0.80, enable_svm=False, **kwargs):
+def run_pipeline(df, domain, target, mode="legacy", threshold=0.80, enable_svm=False,
+                 rebalance_method="entropy_balancing", **kwargs):
     """Run the pipeline on df in a fresh temporary folder; return a Run.
-    enable_svm is passed to UniversalBiasClean (R9 requests the withdrawn
-    SVM stage). Extra keyword arguments go to process_dataset (e.g.
-    utility_predictors)."""
+    df is a DataFrame, or the path of a CSV file that the pipeline reads
+    itself (R12). enable_svm and rebalance_method are passed to
+    UniversalBiasClean (R9 requests the withdrawn SVM stage; R12 checks
+    a legacy resampling method). Extra keyword arguments go to
+    process_dataset (e.g. utility_predictors)."""
     folder = tempfile.mkdtemp(prefix="biasclean_test_")
+    source = {"file_path": os.path.abspath(df)} if isinstance(df, str) else {"df": df}
     old = os.getcwd()
     os.chdir(folder)
     try:
-        pipe = bc.UniversalBiasClean(domain=domain, mode=mode, enable_svm=enable_svm)
-        results = pipe.process_dataset(df=df, target_column=target,
-                                       auto_approve_threshold=threshold, **kwargs)
+        pipe = bc.UniversalBiasClean(domain=domain, mode=mode, enable_svm=enable_svm,
+                                     rebalance_method=rebalance_method)
+        results = pipe.process_dataset(target_column=target,
+                                       auto_approve_threshold=threshold, **source, **kwargs)
         with open(os.path.join("biasclean_results", "audit_trail.json"), "r") as f:
             audit = json.load(f)
     finally:
