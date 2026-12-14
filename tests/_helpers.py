@@ -35,10 +35,11 @@ for _h in logging.getLogger("biasclean").handlers:
 class Run(object):
     """The outputs of one pipeline run."""
 
-    def __init__(self, audit, results, folder):
+    def __init__(self, audit, results, folder, pipe=None):
         self.audit = audit
         self.results = results
         self.folder = folder
+        self.pipe = pipe  # the UniversalBiasClean object, for R17's structure check
 
     def feature(self, name):
         return (self.audit.get("features") or {}).get(name) or {}
@@ -104,7 +105,7 @@ def run_pipeline(df, domain, target, mode="legacy", threshold=0.80, enable_svm=F
             audit = json.load(f)
     finally:
         os.chdir(old)
-    return Run(audit, results, folder)
+    return Run(audit, results, folder, pipe=pipe)
 
 
 def binary_outcome(rng, probs):

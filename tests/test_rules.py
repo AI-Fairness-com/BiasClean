@@ -31,6 +31,7 @@ Fields that do not exist in the baseline and that these tests define:
   utility.fold_detail[k].convergence                 fits converged (R14)
   utility.fold_detail[k].threshold_*                 in a gap, not on a score (R15)
   (no audit trail)                                   run stops on a one-outcome target (R16)
+  (pipeline object, memory)                          unused columns never held whole (R17)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -947,6 +948,85 @@ class R16_TargetNeedsTwoOutcomes(unittest.TestCase):
         valid target (passes before and after R16)."""
         run = run_pipeline(self._data([1] * 50 + [0] * 550), "justice", "is_recid")
         self.assertEqual(run.audit.get("target_column"), "is_recid")
+
+
+# ---------------------------------------------------------------------------
+# R17  Memory grows with the columns used (D15)
+# ---------------------------------------------------------------------------
+
+class R17_MemoryGrowsWithColumnsUsed(unittest.TestCase):
+    """R17 (D15): peak memory grows with the rows times the columns the
+    analysis uses (target, protected-column candidates, predictors), not
+    with the file's width; every result and delivered file stays as in
+    3.11.4. Checked on a 20,000-row file with 200 extra text columns that
+    no step analyses, against the same file without them."""
+
+    N = 20000
+    EXTRA = 200
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.RandomState(17)
+        n = cls.N
+        race = rng.choice(["White", "Black", "Hispanic"], n, p=[0.5, 0.3, 0.2])
+        rate = np.where(race == "Black", 0.70, np.where(race == "Hispanic", 0.50, 0.30))
+        narrow = pd.DataFrame({"race": race, "sex": rng.choice(["M", "F"], n),
+                               "is_recid": (rng.rand(n) < rate).astype(int)})
+        extra = pd.DataFrame({"note_%03d" % k: rng.choice(["alpha", "bravo", "charlie", "delta"], n)
+                              for k in range(cls.EXTRA)})
+        cls.extra_columns = set(extra.columns)
+        cls.folder = tempfile.mkdtemp(prefix="biasclean_r17_")
+        cls.narrow_path = os.path.join(cls.folder, "narrow.csv")
+        cls.wide_path = os.path.join(cls.folder, "wide.csv")
+        narrow.to_csv(cls.narrow_path, index=False)
+        pd.concat([narrow, extra], axis=1).to_csv(cls.wide_path, index=False)
+        cls.wide = run_pipeline(cls.wide_path, "justice", "is_recid")
+
+    @staticmethod
+    def _frames(obj):
+        """Every DataFrame the pipeline object keeps, on itself or on any
+        object it holds (engine, mapper, auditor ...)."""
+        found = []
+        for name, value in vars(obj).items():
+            if isinstance(value, pd.DataFrame):
+                found.append((name, value))
+            elif hasattr(value, "__dict__") and not isinstance(value, type):
+                for sub, v in vars(value).items():
+                    if isinstance(v, pd.DataFrame):
+                        found.append((name + "." + sub, v))
+        return found
+
+    def test_R17a_unused_columns_are_not_held(self):
+        held = {name: len(self.extra_columns & set(df.columns))
+                for name, df in self._frames(self.wide.pipe)}
+        held = {k: v for k, v in held.items() if v}
+        self.assertEqual(held, {}, "tables holding unused columns: %r" % held)
+
+    def test_R17b_peak_memory_close_to_the_narrow_file(self):
+        import tracemalloc
+        peaks = {}
+        for label, path in (("narrow", self.narrow_path), ("wide", self.wide_path)):
+            tracemalloc.start()
+            try:
+                run_pipeline(path, "justice", "is_recid")
+                peaks[label] = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+        ratio = peaks["wide"] / float(peaks["narrow"])
+        self.assertLessEqual(ratio, 1.5, "peak traced memory: narrow %.0f MB, wide %.0f MB (ratio %.2f)"
+                             % (peaks["narrow"] / 1e6, peaks["wide"] / 1e6, ratio))
+
+    def test_R17c_delivered_file_is_the_input_plus_weight(self):
+        """Guard (R12 on a wide file): passes before and after R17."""
+        delivered = os.path.join(self.wide.folder, "biasclean_results", "corrected_dataset.csv")
+        with open(self.wide_path, "r", encoding="utf-8") as f:
+            source = f.read().splitlines()
+        with open(delivered, "r", encoding="utf-8") as f:
+            out = f.read().splitlines()
+        self.assertEqual(len(out), len(source))
+        self.assertEqual(out[0], source[0] + ",sample_weight")
+        bad = sum(1 for a, b in zip(source[1:], out[1:]) if b.rsplit(",", 1)[0] != a)
+        self.assertEqual(bad, 0, "%d rows differ from the input" % bad)
 
 
 if __name__ == "__main__":
