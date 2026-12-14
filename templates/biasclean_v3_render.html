@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BiasClean v3.0 - Audit-First AI Fairness Engine</title>
+  <title>BiasClean v3.11.8 - Audit-First AI Fairness Engine</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
   <style>
     * {margin:0;padding:0;box-sizing:border-box;}
@@ -939,11 +939,11 @@
     <div class="hero-pattern"></div>
     <div class="hero-content">
       <div class="broom-icon">🧹</div>
-      <h1 class="logo">BiasClean<span class="version-badge">v3.0</span></h1>
+      <h1 class="logo">BiasClean<span class="version-badge">v3.11.8</span></h1>
       <h2 class="domain-title">Audit-First AI Fairness Engine</h2>
       <p class="tagline">
-        Governance-aware bias detection and mitigation with pre-deployment safety audits, 
-        domain-specific weight frameworks, and optional SVM fairness enforcement.
+        Governance-aware bias detection and mitigation with pre-deployment safety audits
+        and domain-specific weight frameworks.
       </p>
       <a href="#upload" class="metrics-badge">
         <i class="fas fa-rocket"></i>
@@ -966,7 +966,6 @@
         <ul>
           <li><strong>Pre-Mitigation Audit:</strong> Traffic-light system (🟢🟡🔴) evaluates deployment readiness</li>
           <li><strong>Three Operating Modes:</strong> Audit-First (recommended), Audit-Only, or Legacy</li>
-          <li><strong>SVM Fairness Enforcement:</strong> Optional model-level fairness constraints</li>
           <li><strong>Enhanced Monitoring:</strong> Stage-wise tracking with confidence intervals</li>
           <li><strong>7 Domain Frameworks:</strong> Justice, Healthcare, Finance, Hiring, Education, Business, Governance</li>
           <li><strong>Advanced Reporting:</strong> HTML reports, visualizations, and deployment decision support</li>
@@ -978,7 +977,7 @@
     <div id="upload" class="upload-card">
       <i class="fas fa-cloud-upload-alt upload-icon"></i>
       <h2 class="upload-title">Upload Your Dataset</h2>
-      <p class="upload-subtitle">Upload a CSV file to begin bias analysis with v3.0 audit-first pipeline</p>
+      <p class="upload-subtitle">Upload a CSV file to begin bias analysis with the v3.11.8 audit-first pipeline</p>
 
       <form id="uploadForm" enctype="multipart/form-data">
         <!-- FILE INPUT -->
@@ -1088,28 +1087,10 @@
           </div>
         </div>
 
-        <!-- SVM OPTION -->
-        <div class="form-group">
-          <label class="checkbox-container">
-            <label class="switch">
-              <input type="checkbox" id="enableSVM" name="enable_svm" />
-              <span class="slider"></span>
-            </label>
-            <div class="checkbox-label">
-              <div class="checkbox-title">
-                <i class="fas fa-robot"></i> Enable SVM Fairness Enforcement
-              </div>
-              <div class="checkbox-desc">
-                Experimental: Adds model-level fairness constraints (may introduce accuracy trade-offs)
-              </div>
-            </div>
-          </label>
-        </div>
-
         <!-- SUBMIT BUTTON -->
         <button type="submit" id="submitBtn" class="submit-btn">
           <i class="fas fa-play-circle"></i>
-          Start BiasClean v3.0 Audit
+          Start BiasClean v3.11.8 Audit
         </button>
       </form>
 
@@ -1130,7 +1111,7 @@
       <!-- LOADING -->
       <div id="loadingSpinner" class="loading-spinner">
         <div class="spinner"></div>
-        <div class="loading-text">Running BiasClean v3.0 Pipeline...</div>
+        <div class="loading-text">Running BiasClean v3.11.8 Pipeline...</div>
         <div class="loading-subtext">
           This may take a few minutes. Processing includes: Audit → Mapping → Validation → Bias Detection → Mitigation → Reporting
         </div>
@@ -1161,14 +1142,6 @@
         <p class="feature-text">
           7 regulatory frameworks (Justice, Healthcare, Finance, Hiring, Education, Business, Governance) 
           with weights aligned to UK equality regulations and sector priorities.
-        </p>
-      </a>
-      <a class="feature-card" href="https://ai-fairness.com/svm-fairness-enforcement/">
-        <i class="fas fa-robot feature-icon"></i>
-        <h4 class="feature-title">SVM Fairness Enforcement</h4>
-        <p class="feature-text">
-          Optional model-level fairness constraints using Support Vector Machines. Provides fairness-aware 
-          predictions alongside BiasClean mitigated data.
         </p>
       </a>
       <a class="feature-card" href="https://ai-fairness.com/bias-clean-evidence-based-detection/">
@@ -1207,7 +1180,7 @@
               Regulatory Compliance
             </div>
             <div class="legal-text">
-              BiasClean v3.0 aligns with UK Equality Act 2010, GDPR Article 22, and sector-specific 
+              BiasClean aligns with UK Equality Act 2010, GDPR Article 22, and sector-specific 
               guidelines (FCA, CQC, ICO). Audit-first mode supports evidence-based deployment decisions.
             </div>
           </div>
@@ -1220,8 +1193,7 @@
             </div>
             <div class="legal-text">
               Protected attributes: Ethnicity, Gender, Age, DisabilityStatus, SocioeconomicStatus, Region, 
-              MigrationStatus. Analysis uses chi-square/Fisher exact tests (α=0.05), weighted bias scoring, 
-              and optional SVM fairness constraints.
+              MigrationStatus. Analysis uses chi-square/Fisher exact tests (α=0.05) and weighted bias scoring.
             </div>
           </div>
         </a>
@@ -1253,11 +1225,6 @@
             <div class="footer-tile-icon" aria-hidden="true"><i class="fas fa-cogs"></i></div>
             <div class="footer-tile-title">Domain-Specific Weight Frameworks</div>
             <div class="footer-tile-text">Feature weights and bias-detection priorities calibrated separately for Justice, Health, Finance, Education, Hiring, Business, and Governance datasets.</div>
-        </div>
-        <div class="footer-tile">
-            <div class="footer-tile-icon" aria-hidden="true"><i class="fas fa-balance-scale"></i></div>
-            <div class="footer-tile-title">Optional SVM Enforcement</div>
-            <div class="footer-tile-text">Support-vector-machine rebalancing preserves predictive accuracy while correcting disparities identified during the audit stage.</div>
         </div>
     </div>
 
@@ -1362,7 +1329,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
   // Mirrors the pipeline's own requirement (target_column is cast via
   // .astype(int) and its mean used as a positive rate throughout
-  // biasclean_v3_5_1_terminal.py -- audit, rebalancing, and SVM all
+  // biasclean_v3_5_1_terminal.py -- audit and rebalancing both
   // depend on this): every non-empty sampled value in a genuine target
   // column must parse to exactly 0 or 1.
   function isStrictBinaryColumn(values) {
@@ -1514,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', function(){
       
       fileName.textContent = '✅ Selected: ' + file.name + ' (' + formatFileSize(file.size) + ')';
       fileName.style.color = 'var(--success)';
-      showMessage('success', '✅ File selected: ' + file.name + ' - Ready for v3.0 audit');
+      showMessage('success', '✅ File selected: ' + file.name + ' - Ready for v3.11.8 audit');
 
             populateTargetColumnDropdown(file);
         } else {
@@ -1553,7 +1520,7 @@ document.addEventListener('DOMContentLoaded', function(){
     
     // Show loading state
     submitBtn.disabled = true;
-    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing v3.0 Pipeline...';
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing v3.11.8 Pipeline...';
     loadingSpinner.style.display = 'block';
     resultsSection.style.display = 'none';
     
@@ -1566,10 +1533,6 @@ document.addEventListener('DOMContentLoaded', function(){
     // Add mode
     const selectedMode = document.querySelector('input[name="mode"]:checked').value;
     formData.append('mode', selectedMode);
-    
-    // Add SVM option
-    const enableSVM = document.getElementById('enableSVM').checked;
-    formData.append('enable_svm', enableSVM ? 'true' : 'false');
     
     try {
       // Send to server
@@ -1590,7 +1553,6 @@ document.addEventListener('DOMContentLoaded', function(){
         const vulnerableGroups = data.vulnerable_groups || '5';
         const recommendation = data.recommendation || 'REVIEW REQUIRED';
         const mode = data.mode || selectedMode;
-        const svmEnabled = data.svm_enabled || enableSVM;
         
         // File references. Server sends {corrected, report, audit_trail}
         // -- report.pdf, not the older biasclean_report.html, and
@@ -1602,7 +1564,7 @@ document.addEventListener('DOMContentLoaded', function(){
         const reportFile = data.files?.report || 'report.pdf';
         const auditTrailFile = data.files?.audit_trail || 'audit_trail.json';
         
-        showMessage('success', `✅ v3.0 Analysis Complete! ${auditIcon} ${auditStatus} - ${biasReduction}% bias reduction`);
+        showMessage('success', `✅ v3.11.8 Analysis Complete! ${auditIcon} ${auditStatus} - ${biasReduction}% bias reduction`);
         
         // Build results HTML
         let resultsHTML = '';
@@ -1634,7 +1596,7 @@ document.addEventListener('DOMContentLoaded', function(){
         resultsHTML += `
           <div style="text-align: center;">
             <h3 style="color: var(--dark); margin-bottom: 25px; font-size: 1.5rem;">
-              <i class="fas fa-chart-bar"></i> BiasClean v3.0 Results
+              <i class="fas fa-chart-bar"></i> BiasClean v3.11.8 Results
             </h3>
             
             <div class="results-metrics">
@@ -1673,7 +1635,6 @@ document.addEventListener('DOMContentLoaded', function(){
               <p style="margin: 0; color: var(--dark); line-height: 1.6;">
                 <i class="fas fa-cog"></i> <strong>Configuration:</strong> ${domainSelect.options[domainSelect.selectedIndex].text}<br>
                 <i class="fas fa-shield-alt"></i> <strong>Mode:</strong> ${mode.replace('_', ' ').toUpperCase()}<br>
-                ${svmEnabled ? '<i class="fas fa-robot"></i> <strong>SVM:</strong> Enabled<br>' : ''}
                 <i class="fas fa-info-circle"></i> Bias reduced by ${biasReduction}%. Data retention: ${dataRetention}%.
               </p>
             </div>
@@ -1710,7 +1671,7 @@ document.addEventListener('DOMContentLoaded', function(){
     } finally {
       // Reset loading state
       submitBtn.disabled = false;
-      submitBtn.innerHTML = '<i class="fas fa-play-circle"></i> Start BiasClean v3.0 Audit';
+      submitBtn.innerHTML = '<i class="fas fa-play-circle"></i> Start BiasClean v3.11.8 Audit';
       loadingSpinner.style.display = 'none';
     }
   });
