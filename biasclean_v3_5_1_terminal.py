@@ -26,10 +26,28 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.1
+Version: 3.11.2
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026
+Date: January 2026 (first release); version 3.11.2: 14 December 2026
+
+Changelog (3.11.1 -> 3.11.2): R13 AND R14, RESULTS NO LONGER DEPEND ON
+ARITHMETIC NOISE (D11, D12). Found by the native-vs-Docker agreement
+check (tolerance 1e-4): Communities and Heart in Legacy mode disagreed.
+D11: R4 leaves every corrected group on its 0.5-point bound, so
+groups tie for "worst", and max() picked one by floating-point noise
+(Heart Gender: 1.0 on the Mac, 0.0 in Docker; Communities Ethnicity:
+Majority Black vs Majority Hispanic, 4e-8 apart). R13: deviations
+within the R4 solver's precision (1e-5) of the largest are tied; the
+worst group is the first tied group by name, and worst_groups_tied_*
+(and worst_groups_tied in the CI-significance block) list them all.
+D12: the reference classifier stopped at scikit-learn's default tol
+(1e-4) before its optimum, so on ill-conditioned data (Communities,
+89 predictors) 1e-7 noise in the weights moved per-fold AUCs by
+1.5e-4. R14: every logistic regression the pipeline fits runs to
+tol 1e-10 (at most 1,000 iterations). Tests R13a-b and R14. Batch:
+delivered files, scores, weights, mappings and decisions unchanged;
+AUCs move by at most 4.3e-4 (Heart Legacy) and no verdict changes.
 
 Changelog (3.11.0 -> 3.11.1): R12, THE DELIVERED FILE IS THE USER'S
 DATA (D10). corrected_dataset.csv used to carry the pipeline's working
@@ -2035,7 +2053,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.1"
+__version__ = "3.11.2"
 
 # ============================================================================
 
@@ -2835,7 +2853,7 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
                     ("numeric", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
                     ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
                 ]),
-                LogisticRegression(max_iter=1000))
+                LogisticRegression(max_iter=1000, tol=1e-10))  # v3.11.2 (R14): fitted to its optimum
             with _warnings.catch_warnings(record=True) as caught:
                 _warnings.simplefilter("always", ConvergenceWarning)
                 clf.fit(X.iloc[train], y[train], logisticregression__sample_weight=weights)
@@ -4621,7 +4639,7 @@ class BiasCleanEngine:
             X = df[usable_cols].apply(lambda s: s.fillna(s.median()))
             if X.isna().any().any():
                 return None  # a column was constant/all-NaN even after the filter above
-            clf = LogisticRegression(max_iter=1000)
+            clf = LogisticRegression(max_iter=1000, tol=1e-10)  # v3.11.2 (R14): fitted to its optimum
             clf.fit(X, y)
             proba = clf.predict_proba(X)[:, 1]
             return pd.Series(np.abs(proba - 0.5), index=df.index)
@@ -5228,6 +5246,8 @@ class BiasCleanEngine:
             # this.
             "initial_worst_group": {},
             "final_worst_group": {},
+            "initial_worst_groups_tied": {},  # v3.11.2 (R13)
+            "final_worst_groups_tied": {},
             "initial_worst_group_deviation": {},
             "final_worst_group_deviation": {},
             "worst_group_improvement_pct": {},
@@ -5258,14 +5278,16 @@ class BiasCleanEngine:
             validation["initial_disparities"][feature] = before
             validation["final_disparities"][feature] = after
 
-            before_worst_group, before_worst_dev = self._calculate_worst_group_deviation_direct(
+            before_worst_group, before_worst_dev, before_tied = self._calculate_worst_group_deviation_direct(
                 df_before, column_name, target
             )
-            after_worst_group, after_worst_dev = self._calculate_worst_group_deviation_direct(
+            after_worst_group, after_worst_dev, after_tied = self._calculate_worst_group_deviation_direct(
                 df_after, column_name, target
             )
             validation["initial_worst_group"][feature] = before_worst_group
             validation["final_worst_group"][feature] = after_worst_group
+            validation["initial_worst_groups_tied"][feature] = before_tied
+            validation["final_worst_groups_tied"][feature] = after_tied
             validation["initial_worst_group_deviation"][feature] = before_worst_dev
             validation["final_worst_group_deviation"][feature] = after_worst_dev
             if before_worst_dev > 0:
@@ -5306,13 +5328,17 @@ class BiasCleanEngine:
     # value are completely unchanged by this method's existence.
     def _calculate_worst_group_deviation_direct(self, df: pd.DataFrame, column: str,
                                                  target_column: str):
-        """Return (worst_group_name, worst_group_relative_deviation) --
-        the single group whose rate deviates furthest from the run's
-        reference rate (the overall rate, v3.11.0 R7), as a fraction of it.
-        None, 0.0 if there aren't at least 2 groups clearing the 10-sample
-        floor."""
+        """Return (worst_group_name, worst_group_relative_deviation,
+        tied_groups) -- the group whose rate deviates furthest from the
+        run's reference rate (the overall rate, v3.11.0 R7), as a fraction
+        of it. v3.11.2 (R13): groups whose deviations lie within the R4
+        solver's precision on rates (R4_SOLVER_RESIDUAL) of the largest are
+        tied -- correction leaves every corrected group on its bound, so
+        ties are expected -- and the worst group is the first tied group
+        by name. None, 0.0, [] if there aren't at least 2 groups clearing
+        the 10-sample floor."""
         if column not in df.columns or target_column not in df.columns:
-            return None, 0.0
+            return None, 0.0, []
 
         try:
             group_rates = {}
@@ -5324,23 +5350,26 @@ class BiasCleanEngine:
                     group_rates[str(group)] = _wmean(group_data, target_column)  # v3.11.0 (R4)
 
             if len(group_rates) < 2:
-                return None, 0.0
+                return None, 0.0, []
 
             # v3.11.0 (R7): around the run's reference rate (the overall
             # rate), not the mean of the group rates
             mean_rate = (self._reference_rate if self._reference_rate is not None
                          else float(df[target_column].mean()))
             if not mean_rate > 0:
-                return None, 0.0
+                return None, 0.0, []
 
-            worst_group, worst_rate = max(
-                group_rates.items(), key=lambda kv: abs(kv[1] - mean_rate)
-            )
-            worst_deviation = min(abs(worst_rate - mean_rate) / mean_rate, 1.0)
-            return worst_group, worst_deviation
+            # v3.11.2 (R13): deviations within the R4 solver's precision of
+            # the largest are tied; the worst group is the first by name
+            deviations = {g: abs(r - mean_rate) for g, r in group_rates.items()}
+            largest = max(deviations.values())
+            tied = sorted(g for g, d in deviations.items()
+                          if d >= largest - self.R4_SOLVER_RESIDUAL)
+            worst_deviation = min(largest / mean_rate, 1.0)
+            return tied[0], worst_deviation, tied
 
         except Exception:
-            return None, 0.0
+            return None, 0.0, []
 
     # PHASE 3.5, Workstream B: BiasClean's composite mitigation threshold
     # (0.05) is a single fixed number applied regardless of sample size or
@@ -5427,6 +5456,9 @@ class BiasCleanEngine:
             if p_ref <= 0 or p_ref >= 1:
                 return None
 
+            # v3.11.2 (R13): non-reference groups whose rates lie within the
+            # R4 solver's precision of the worst group's rate are tied; the
+            # worst group is the first tied group by name.
             worst_group, worst_ratio_dev = None, -1.0
             for g, (p_g, n_g) in groups.items():
                 if g == reference_group or p_g <= 0 or p_g >= 1:
@@ -5438,6 +5470,11 @@ class BiasCleanEngine:
 
             if worst_group is None:
                 return None
+            p_largest = groups[worst_group][0]
+            tied = sorted(g for g, (p_g, n_g) in groups.items()
+                          if g != reference_group and 0 < p_g < 1
+                          and abs(p_g - p_largest) <= self.R4_SOLVER_RESIDUAL)
+            worst_group = tied[0]
 
             p_worst, n_worst = groups[worst_group]
             ratio = p_worst / p_ref
@@ -5457,6 +5494,7 @@ class BiasCleanEngine:
             return {
                 "reference_group": reference_group,
                 "worst_group": worst_group,
+                "worst_groups_tied": tied,  # v3.11.2 (R13)
                 "ratio": ratio,
                 "ci_lower": ci_lower,
                 "ci_upper": ci_upper,
@@ -7897,10 +7935,11 @@ class UniversalBiasClean:
                         # existed -- otherwise this new field would freeze
                         # at the pre-SVM snapshot on day one.
                         worst_before = validation["initial_worst_group_deviation"].get(feature)
-                        worst_group_after, worst_after = self.engine._calculate_worst_group_deviation_direct(
+                        worst_group_after, worst_after, tied_after = self.engine._calculate_worst_group_deviation_direct(
                             self.corrected_df, column_name, effective_final_target
                         )
                         validation["final_worst_group"][feature] = worst_group_after
+                        validation["final_worst_groups_tied"][feature] = tied_after  # v3.11.2 (R13)
                         validation["final_worst_group_deviation"][feature] = worst_after
                         if worst_before is not None and worst_before > 0:
                             validation["worst_group_improvement_pct"][feature] = (
@@ -8818,6 +8857,8 @@ class UniversalBiasClean:
                 # second metric BiasClean didn't report.
                 "worst_group_initial": initial_worst_group.get(feature),
                 "worst_group_final": final_worst_group.get(feature),
+                "worst_groups_tied_initial": validation.get("initial_worst_groups_tied", {}).get(feature),  # v3.11.2 (R13)
+                "worst_groups_tied_final": validation.get("final_worst_groups_tied", {}).get(feature),
                 "worst_group_deviation_initial": initial_worst_group_deviation.get(feature),
                 "worst_group_deviation_final": final_worst_group_deviation.get(feature),
                 "worst_group_improvement_pct": worst_group_improvement_pct.get(feature),
