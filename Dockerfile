@@ -8,7 +8,7 @@ WORKDIR /app
 
 # --- Dependencies first: an early, cacheable layer so rebuilds after a
 # code-only change don't re-resolve dependencies (Workstream E design).
-# requirements-dev.txt (aequitas, aif360) is intentionally NOT installed
+# requirements-dev.txt (aif360) is intentionally NOT installed
 # here — it's dev/benchmarking tooling, not a runtime dependency of the
 # pipeline itself (see Workstream D / requirements-dev.txt).
 COPY requirements.txt .
