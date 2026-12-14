@@ -30,6 +30,7 @@ Fields that do not exist in the baseline and that these tests define:
   features.<F>.ci_significance_*.worst_groups_tied   tied groups (R13)
   utility.fold_detail[k].convergence                 fits converged (R14)
   utility.fold_detail[k].threshold_*                 in a gap, not on a score (R15)
+  (no audit trail)                                   run stops on a one-outcome target (R16)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -909,6 +910,43 @@ class R15_ThresholdBetweenScores(unittest.TestCase):
         with self.subTest("no score equals its fold's threshold"):
             on = sum(int((scores[plain["fold_of"] == k] == t).sum()) for k, t in enumerate(thresholds))
             self.assertEqual(on, 0, "%d test rows score exactly the threshold" % on)
+
+
+# ---------------------------------------------------------------------------
+# R16  A target needs two outcomes (D14)
+# ---------------------------------------------------------------------------
+
+class R16_TargetNeedsTwoOutcomes(unittest.TestCase):
+    """R16 (D14): after binarisation the target must hold both values, each
+    in at least 50 rows, whatever its type (true/false, 0/1, two text
+    values); otherwise the run stops before any analysis, naming the
+    counts. Found on Oklahoma City, where citation_issued is TRUE on all
+    945,107 rows and the run still ended YELLOW, "recommended"."""
+
+    @staticmethod
+    def _data(target):
+        rng = np.random.RandomState(16)
+        n = len(target)
+        return pd.DataFrame({"race": rng.choice(["White", "Black", "Hispanic"], n),
+                             "sex": rng.choice(["M", "F"], n),
+                             "is_recid": target})
+
+    def _stops(self, df):
+        with self.assertRaises(ValueError) as cm:
+            run_pipeline(df, "justice", "is_recid")
+        self.assertIn("is_recid", str(cm.exception))
+
+    def test_R16a_true_on_every_row_stops(self):
+        self._stops(self._data([True] * 600))
+
+    def test_R16b_one_on_every_row_stops(self):
+        self._stops(self._data([1] * 600))
+
+    def test_R16c_fifty_in_the_smaller_class_runs(self):
+        """Guard against over-rejection: 50 positives in 600 rows is a
+        valid target (passes before and after R16)."""
+        run = run_pipeline(self._data([1] * 50 + [0] * 550), "justice", "is_recid")
+        self.assertEqual(run.audit.get("target_column"), "is_recid")
 
 
 if __name__ == "__main__":
