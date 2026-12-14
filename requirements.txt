@@ -14,7 +14,7 @@ scipy==1.13.1
 matplotlib==3.9.4
 seaborn==0.13.2
 scikit-learn==1.6.1
-fairlearn==0.13.0
+# fairlearn removed in v3.11.1: R9 withdrew the SVM stage, its only user.
 reportlab==4.5.1
 xhtml2pdf==0.2.17
 python-bidi==0.6.11
