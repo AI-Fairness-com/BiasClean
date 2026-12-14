@@ -4,6 +4,64 @@ All notable changes to the BiasClean Toolkit will be documented in this file. Th
 
 > **Note on this update:** versions 3.1.0 through 3.6.9 below were consolidated from the pipeline's own internal changelog (embedded in `biasclean_v3_5_1_terminal.py`) and from two internal validation reports — *Phase 1: Consolidation & Regression Testing* and *BiasClean External Validation in Justice Domain (Phase 2)* — both dated 2026-07-30. Exact release dates for the individual 3.1.x–3.5.x versions were not available at the time of that update; only year is shown. Versions 3.7.1 through 3.10.0 below were similarly consolidated from Phase 3 (independent benchmark vs. AIF360/Aequitas) and Phase 3.5 (fairness-hardening workstreams A/B/C) validation records. Version 3.10.1 documents Phase 4's first completed workstream (dependency pinning), 3.10.2 documents the second (Dockerfile/reproducible environment), 3.10.3 documents the third (structured logging), and 3.10.4 documents the fourth and final (malformed-input handling). If you have the original dates, they should be added here.
 
+## [3.11.7] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R19 (D17): a fit counts only when its solver reports convergence. On North Carolina (20.3 million rows) each fold's reference classifier stopped at R14's limit of 1,000 iterations, and its AUC was still reported. Every logistic regression (the reference classifier and the legacy Preferential Sampling ranker) now has an iteration limit of 15,000, scipy's own limit on function evaluations, and counts only when L-BFGS-B reports convergence. A reference model that does not converge is not measured, naming the fold and the solver's message; a ranker that does not converge falls back to uniform-random selection, with the message in the rebalance log. Each fold records each model's iterations and solver message. Tests R19a–d. No fit on the 12 batch datasets raised a warning at 1,000 iterations, so their results are unchanged apart from the new fields.
+
+### 🔧 Changed
+- `requirements-dev.txt`: the `aequitas==0.42.0` pin is withdrawn. Aequitas 1.1.0, the Phase 3 judge, needs Python 3.10–3.13 and runs in its own venv. `aif360==0.6.1` stays and installs beside `requirements.txt` without changing any pin.
+
+### ✨ Added
+- `validation/phase3_benchmark.py` 1.0.0: the Phase 3 benchmark protocol approved on 14 Dec 2026. BiasClean and AIF360 deliver training weights, the R11 reference classifier is trained with each, and Aequitas 1.1.0 judges the same unweighted held-out rows in every arm.
+
+## [3.11.6] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R18 (D16): a group's weighted rate is the exactly rounded sum of w·y over the exactly rounded sum of w (`math.fsum`; Shewchuk 1997), so it no longer depends on the BLAS library, the processor, the row order or the memory layout. Found when three fields (ACS, NIJ) moved by up to 1.1e-16 between 3.11.4 and 3.11.5 on the Mac. Test R18. Delivered files, weights, decisions and traffic lights unchanged.
+
+## [3.11.5] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R17 (D15): peak memory grows with the rows times the columns the analysis uses, not with the file's width. North Carolina (20.3 million rows, 29 columns) needed an estimated 80 GB against the Mac's 36 GB. The file is now read one parser block at a time, in four passes, and the delivered file is written chunk by chunk; every column takes the type a whole-file read gives it. Legacy reweighing and Preferential Sampling keep their results but are not bound by R17. Tests R17a–d. Batch results identical to 3.11.4 apart from the version.
+
+## [3.11.4] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R16 (D14): the target must hold both outcomes, each in at least 50 rows, or the run stops before any analysis, naming the counts. Found when Oklahoma City's `citation_issued`, TRUE on all 945,107 rows, ended YELLOW with a score of 0.0. Tests R16a–c. Batch results unchanged apart from the version.
+
+## [3.11.3] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R15 (D13): a fold's threshold never sits on a block of tied training scores. When the quantile lies within 1e-9 (relative) of such a block, the threshold is the midpoint between it and the next block above. Found by the native-vs-Docker check (ACS per-group TPR up to 0.0045 apart). Test R15. Thresholds move in ACS, COMPAS, OpenIntro and studentInfo, and ACS per-group original TPRs by at most 0.008; AUCs, scores, weights, delivered files and decisions unchanged.
+
+## [3.11.2] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R13 (D11): deviations within the R4 solver's precision (1e-5) of the largest are tied; the worst group is the first tied group by name, and every tied group is listed. Found when floating-point noise chose the worst group differently on the Mac and in Docker (Heart Gender, Communities Ethnicity). Tests R13a–b.
+- R14 (D12): every logistic regression runs to tol 1e-10. scikit-learn's default (1e-4) stopped Communities' reference classifier early, so 1e-7 noise in the weights moved fold AUCs by 1.5e-4. Test R14. AUCs move by at most 4.3e-4 (Heart Legacy); no verdict changes. 3.11.7 (R19) later found that this tolerance practically never decides.
+
+## [3.11.1] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R12 (D10): `corrected_dataset.csv` is the user's own data. It is built from the input itself, taking only row positions and `sample_weight` from the correction, so continuous Age and SES are no longer replaced by their bands, yes/no targets keep their labels, and decimals keep their last digit (every CSV is read with `float_precision="round_trip"`). Tests R12a–c. Only the delivered file changes.
+
+## [3.11.0] - 2026-12-14 (behaviour specification release)
+
+Each change is a written rule with a test in `tests/test_rules.py` that failed on the 3.10.10 baseline (commit 8c92444) for the reason the rule states; every difference in the batch output is explained in the specification's records.
+
+### 🔧 Changed
+- R1, R2: protected columns are mapped by name and values only, never by their link to the outcome. Legitimate predictors (criminal history, clinical factors, qualifications, firm size, campaign resources) are no longer mapped; among several candidates the choice is by data quality, and the runners-up are reported.
+- R3, R8: groups of 50 rows or more are corrected, groups of 10–49 measured and reported, and groups under 10 named as too small to measure; every group not corrected is listed with its reason in `report.pdf` and `audit_trail.json`.
+- R4, R5, R6: all features are corrected in one step by row weights closest to 1 (entropy balancing); the output keeps every original row and adds a `sample_weight` column. A reversal is a crossing of the overall rate, never a change of the lowest group's name; the fuse excludes one feature at a time and reports any drift.
+- R7: each disparity is measured around the overall rate, corrected for sampling noise (Lum, Zhang and Bower 2022), with a bootstrap 95% interval.
+- R9: the SVM stage is withdrawn; `enable_svm=True` gives the SVM-off run and is recorded as withdrawn. 3.10.10's SVM results are reproducible from commit 8c92444.
+- R10: Audit-First is the reference mode for validation.
+
+### ✨ Added
+- R11: each run reports the cross-validated AUC of a fixed reference classifier before and after correction, with per-group TPR and FPR.
+- `tests/test_rules.py` (one test per rule) and `validation/run_batch.py` (12 datasets, Audit-First and Legacy).
+
 ## [3.10.10] - 2026 (Phase 5)
 
 ### 🔧 Fixed
