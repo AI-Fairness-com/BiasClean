@@ -26,10 +26,24 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.5
+Version: 3.11.6
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.5: 14 December 2026
+Date: January 2026 (first release); version 3.11.6: 14 December 2026
+
+Changelog (3.11.5 -> 3.11.6): R18, A WEIGHTED RATE DEPENDS ONLY ON THE
+VALUES (D16). Found by the R17 batch on the Mac: three after_gap fields
+(ACS, NIJ) moved by up to 1.1e-16 between 3.11.4 and 3.11.5. _wmean
+computed a group's weighted rate as np.dot(w, y) / w.sum(); on Apple's
+Accelerate the dot product adds in an order set by the arrays' alignment
+in memory, which R17 changed. R18: the weighted rate is the exactly
+rounded sum of w * y over the exactly rounded sum of w (math.fsum;
+Shewchuk 1997), so it does not depend on the BLAS library, the
+processor, the row order or the memory layout. The R4 weights and the
+reference classifier still use BLAS and stay under the 1e-4
+native-vs-Docker rule. Test R18. Batch: delivered files, weights,
+decisions and traffic lights unchanged; fields computed from weighted
+rates move by less than 1e-12 relative.
 
 Changelog (3.11.4 -> 3.11.5): R17, MEMORY GROWS WITH THE COLUMNS USED
 (D15). Found by the large-dataset trial: North Carolina (20.3 million
@@ -2095,13 +2109,14 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.5"
+__version__ = "3.11.6"
 
 # ============================================================================
 
 import pandas as pd
 import numpy as np
 import json
+import math
 import os
 import re
 import csv
@@ -2828,13 +2843,18 @@ WEIGHT_COLUMN = "sample_weight"
 
 def _wmean(sub: pd.DataFrame, target_column: str) -> float:
     """Outcome rate of a slice of rows: weighted by WEIGHT_COLUMN when the
-    data carries it, otherwise the plain mean."""
+    data carries it, otherwise the plain mean. v3.11.6 (R18, D16): the
+    weighted rate is the exactly rounded sum of w * y over the exactly
+    rounded sum of w. math.fsum keeps an exact running sum and rounds it
+    once (Shewchuk 1997, sections 2.3-2.4), so the rate depends only on the
+    values, never on the BLAS library, the processor, the row order or
+    where the arrays sit in memory, as np.dot's did on Apple's Accelerate."""
     if WEIGHT_COLUMN in sub.columns:
         w = sub[WEIGHT_COLUMN].to_numpy(dtype=float)
-        total = w.sum()
+        total = math.fsum(w.tolist())
         if total <= 0:
             return float("nan")
-        return float(np.dot(w, sub[target_column].to_numpy(dtype=float)) / total)
+        return math.fsum((w * sub[target_column].to_numpy(dtype=float)).tolist()) / total
     return sub[target_column].mean()
 
 
