@@ -2829,7 +2829,8 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
                             weight_solver=None) -> Dict[str, Any]:
     """v3.11.0 (R11): stratified k-fold cross-validation of the reference
     classifier: logistic regression with scikit-learn's defaults (L2, C = 1,
-    lbfgs, max_iter = 1000); numeric predictors median-filled and
+    lbfgs) fitted to its optimum (tol = 1e-10, max_iter = 1000; v3.11.2,
+    R14); numeric predictors median-filled and
     standardised, the others one-hot encoded with blank as its own category;
     every step fitted on the training fold only. "original" is trained
     unweighted; "corrected" (when weight_solver is given) with the weights
@@ -2839,7 +2840,9 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
     threshold in a fold is set on its training-fold scores so that the share
     of positive predictions equals the training fold's outcome rate
     (Kamiran and Calders, assumption A3); a row is predicted positive when
-    its score is above it (Hardt, Price and Srebro 2016). If a training fold's
+    its score is above it (Hardt, Price and Srebro 2016). A threshold that
+    would sit on a block of tied training scores is moved to the gap above
+    it (v3.11.3, R15: _threshold_between_scores). If a training fold's
     weights do not meet the R4 rules, the corrected model stops there and
     corrected_failed names the fold."""
     import warnings as _warnings
@@ -2894,7 +2897,8 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
                 clf.fit(X.iloc[train], y[train], logisticregression__sample_weight=weights)
             convergence_warnings += sum(1 for c in caught if issubclass(c.category, ConvergenceWarning))
             train_scores = clf.predict_proba(X.iloc[train])[:, 1]
-            threshold = float(np.quantile(train_scores, 1.0 - y[train].mean()))
+            threshold = _threshold_between_scores(  # v3.11.3 (R15)
+                train_scores, float(np.quantile(train_scores, 1.0 - y[train].mean())))
             test_scores = clf.predict_proba(X.iloc[test])[:, 1]
             scores[model][test] = test_scores
             positive[model][test] = test_scores > threshold
