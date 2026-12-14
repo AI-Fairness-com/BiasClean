@@ -3277,6 +3277,7 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
     from sklearn.pipeline import make_pipeline
     from sklearn.impute import SimpleImputer
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
     y = rows[target].to_numpy(dtype=int)
     X = rows[predictors].copy()
     numeric = [c for c in predictors if pd.api.types.is_numeric_dtype(X[c])]
@@ -3316,11 +3317,19 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
                     ("numeric", make_pipeline(SimpleImputer(strategy="median"), StandardScaler()), numeric),
                     ("categorical", OneHotEncoder(handle_unknown="ignore"), categorical),
                 ]),
-                LogisticRegression(max_iter=1000, tol=1e-10))  # v3.11.2 (R14): fitted to its optimum
-            with _warnings.catch_warnings(record=True) as caught:
-                _warnings.simplefilter("always", ConvergenceWarning)
-                clf.fit(X.iloc[train], y[train], logisticregression__sample_weight=weights)
-            convergence_warnings += sum(1 for c in caught if issubclass(c.category, ConvergenceWarning))
+                LogisticRegression(max_iter=LR_MAX_ITER, tol=1e-10))  # v3.11.7 (R19)
+            iterations, message = _fit_logistic(
+                lambda: clf.fit(X.iloc[train], y[train], logisticregression__sample_weight=weights),
+                clf[-1])
+            entry["iterations_" + model] = iterations
+            entry["solver_message_" + model] = message
+            if message is not None:  # v3.11.7 (R19): not converged, not measured
+                convergence_warnings += 1
+                if model == "original":
+                    original_failed = (v + 1, message)
+                    break
+                corrected_failed, corrected_message = v + 1, message
+                continue
             train_scores = clf.predict_proba(X.iloc[train])[:, 1]
             threshold = _threshold_between_scores(  # v3.11.3 (R15)
                 train_scores, float(np.quantile(train_scores, 1.0 - y[train].mean())))
@@ -3329,10 +3338,14 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
             positive[model][test] = test_scores > threshold
             entry["threshold_" + model] = threshold
         folds.append(entry)
+        if original_failed is not None:
+            break
     return {"y": y, "fold_of": fold_of, "scores": scores, "positive": positive,
             "folds": folds, "numeric": numeric, "categorical": categorical,
             "convergence_warnings": int(convergence_warnings),
-            "corrected_failed": corrected_failed}
+            "corrected_failed": corrected_failed,
+            "corrected_message": corrected_message,
+            "original_failed": original_failed}
 
 
 # ============================================================================
@@ -5097,7 +5110,11 @@ class BiasCleanEngine:
         no numeric predictive column, too few rows, or a single-class
         target in this slice. This must never raise or crash the
         pipeline -- BiasClean runs across arbitrary real-world schemas
-        in 7 domains, most of which won't look like COMPAS."""
+        in 7 domains, most of which won't look like COMPAS. v3.11.7 (R19):
+        a ranker that does not converge is unavailable too; its solver
+        message is kept in self.ranker_solver_message for the rebalance
+        log (None otherwise)."""
+        self.ranker_solver_message = None
         try:
             numeric_cols = [
                 c for c in df.select_dtypes(include=[np.number]).columns
@@ -5125,8 +5142,13 @@ class BiasCleanEngine:
             X = df[usable_cols].apply(lambda s: s.fillna(s.median()))
             if X.isna().any().any():
                 return None  # a column was constant/all-NaN even after the filter above
-            clf = LogisticRegression(max_iter=1000, tol=1e-10)  # v3.11.2 (R14): fitted to its optimum
-            clf.fit(X, y)
+            clf = LogisticRegression(max_iter=LR_MAX_ITER, tol=1e-10)  # v3.11.7 (R19)
+            _, message = _fit_logistic(lambda: clf.fit(X, y), clf)
+            if message is not None:
+                self.ranker_solver_message = message
+                logger.info(f"       (Preferential Sampling ranker did not converge ({message}); "
+                            f"falling back to uniform-random selection for this feature)")
+                return None
             proba = clf.predict_proba(X)[:, 1]
             return pd.Series(np.abs(proba - 0.5), index=df.index)
         except Exception as e:
@@ -5524,6 +5546,7 @@ class BiasCleanEngine:
             # regulator failure, or just near-parity rounding noise".
             "disparity_threshold": disparity_threshold,
             "corrected_groups": corrected_groups,  # v3.11.0 (R8)
+            "ranker_solver_message": getattr(self, "ranker_solver_message", None),  # v3.11.7 (R19)
         })
 
         return df_balanced
@@ -9135,7 +9158,8 @@ class UniversalBiasClean:
             "reason": None,
             "predictors": list(getattr(self, "utility_predictors", None) or []),
             "candidates": getattr(self, "utility_candidates", None),
-            "classifier": ("logistic regression, scikit-learn defaults (L2, C = 1, lbfgs, max_iter = 1000); "
+            "classifier": ("logistic regression, scikit-learn defaults (L2, C = 1, lbfgs), tol = 1e-10, "
+                           "counted only when L-BFGS-B reports convergence, iteration limit 15,000 (R19); "
                            "numeric predictors median-filled and standardised, others one-hot encoded"),
             "folds": folds,
             "seed": int(config.THRESHOLDS["utility_seed"]),
@@ -9189,6 +9213,14 @@ class UniversalBiasClean:
                                                         float(train[target_column].mean()))
 
         cv = _utility_cross_validate(rows, target_column, predictors, solver)
+        if cv.get("original_failed") is not None:  # v3.11.7 (R19): not converged, not measured
+            fold, message = cv["original_failed"]
+            out["corrected_status"] = None
+            out["reason"] = (f"the reference classifier did not converge on fold {fold}: {message} "
+                             f"(R19; no AUC is reported)")
+            out["fold_detail"] = cv["folds"]
+            out["convergence_warnings"] = cv["convergence_warnings"]
+            return out
         y, fold_of, scores = cv["y"], cv["fold_of"], cv["scores"]
         corrected_ok = solver is not None and cv["corrected_failed"] is None
 
@@ -9219,6 +9251,9 @@ class UniversalBiasClean:
                               "measurable accuracy gain" if d["ci_low"] > 0 else
                               "no measurable accuracy cost")
             out["corrected_status"] = "measured"
+        elif solver is not None and cv.get("corrected_message"):  # v3.11.7 (R19)
+            out["corrected_status"] = (f"not measured: the corrected model did not converge on fold "
+                                       f"{cv['corrected_failed']}: {cv['corrected_message']} (R19)")
         elif solver is not None:
             out["corrected_status"] = (f"not measured: no weights meet the R4 rules on training fold "
                                        f"{cv['corrected_failed']}")
