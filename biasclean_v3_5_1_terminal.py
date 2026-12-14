@@ -8719,53 +8719,18 @@ class UniversalBiasClean:
         os.makedirs("biasclean_results", exist_ok=True)
 
         if self.corrected_df is not None:
-            # BUG FIX (v3.7.3): this comment used to say
-            # 'biasclean_target'/'svm_fair_target' "are exact duplicates
-            # of the real target column" -- true only when SVM never ran
-            # or was gate-rejected. When SVM ran AND was accepted as
-            # genuinely different from rebalancing, self.corrected_df's
-            # named target column (e.g. 'HighCrime') is DELIBERATELY never
-            # overwritten with SVM's output (see PHASE 7's CRITICAL FIX
-            # comment) -- only 'svm_fair_target' holds the true final
-            # predictions. Dropping 'svm_fair_target' here without first
-            # copying it into the named target column meant
-            # corrected_dataset.csv -- the file external tools/auditors
-            # actually read -- silently exported the pre-SVM rebalancing
-            # snapshot under the target column's real name, even after the
-            # v3.7.2 fix corrected the report/audit_trail.json. Found when
-            # handing Communities & Crime's v3.7.2 corrected_dataset.csv to
-            # AIF360/Aequitas for Phase 3 judging: group 23/24's HighCrime
-            # values in the exported CSV matched the RAW data exactly,
-            # while audit_trail.json already showed 0.353/0.75 post-SVM --
-            # the export was a third, still-unfixed manifestation of bug
-            # #6's root cause. Fixed: write 'svm_fair_target' into the
-            # named target column before export whenever it exists and
-            # differs, so corrected_dataset.csv always reflects the
-            # pipeline's true final result under its own real column name
-            # -- no downstream consumer needs to know to look for a
-            # separate 'svm_y_pred'/'svm_fair_target' column instead.
-            export_df = self.corrected_df.copy()
-            target_col = self.results.get("target_column")
-            if (
-                target_col
-                and "svm_fair_target" in export_df.columns
-                and target_col in export_df.columns
-                and not export_df[target_col].equals(export_df["svm_fair_target"])
-            ):
-                export_df[target_col] = export_df["svm_fair_target"]
-            # 'biasclean_target'/'svm_fair_target' are internal bookkeeping
-            # columns the pipeline adds so later stages (stage_tracker,
-            # sampling_logger) have a stable column name to reference
-            # regardless of which target column this dataset actually
-            # uses. Now that the true final values have been copied into
-            # the named target column above, these are redundant in the
-            # export and would throw off the column count reported in
-            # audit_trail.json -- drop them from the export only;
-            # self.corrected_df itself is untouched for anything upstream.
             # v3.11.1 (R12): the delivered file is the user's data. Its rows
             # and columns come from the input itself (read again, exactly),
             # never from the working frame, whose Age and SES may be banded
             # and whose target is coded 0/1; only the row positions and the
+            # sample_weight column come from the correction. Under a legacy
+            # resampling method a row position repeats for each copy.
+            source = (smart_read_csv(self._input_path) if self._input_path
+                      else self._input_frame)
+            export_df = source.iloc[self.corrected_df.index.to_numpy()]
+            if WEIGHT_COLUMN in self.corrected_df.columns:
+                export_df = export_df.assign(**{WEIGHT_COLUMN: self.corrected_df[WEIGHT_COLUMN].to_numpy()})
+            export_df.to_csv("biasclean_results/corrected_dataset.csv", index=False)
             # sample_weight column come from the correction. Under a legacy
             # resampling method a row position repeats for each copy.
             source = (smart_read_csv(self._input_path) if self._input_path
