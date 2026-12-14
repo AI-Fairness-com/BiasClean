@@ -2177,6 +2177,314 @@ def generate_monitoring_report(monitoring_data: Dict) -> str:
     return "\n".join(report)
 
 # ============================================================================
+# v3.11.5 (R17, D15): THE USER'S TABLE, READ IN CHUNKS
+# ============================================================================
+# Peak memory grows with the rows times the columns the analysis uses, not
+# with the file's width. The pipeline reads the file in four passes, each one
+# block of rows at a time: (A) every column's type and the target; (B) a
+# profile of every column plus the working table, which holds only the target,
+# the columns whose names match a protected feature, BiasClean's own column
+# names if the file has them and, for the legacy Preferential Sampling ranker,
+# every numeric column (decision H3); (C) the chosen predictors; (D) the
+# delivered file, written chunk by chunk.
+#
+# Every result must stay identical to a whole-file read. pandas' C reader
+# (low_memory, the default) parses a file in internal blocks of B rows, B the
+# largest power of two below 2**20 / (columns in the header); a usecols read
+# keeps the same blocks. A whole-file read infers each column's type per block
+# and joins the blocks with pandas' own rule (concat_compat), so a mixed
+# text/number column keeps each block's own values. Reading in chunks of
+# exactly B rows and casting each column to its common type across all chunks
+# reproduces the whole-file read exactly: types, values, Python types inside
+# mixed columns, and the bytes to_csv writes (checked on pandas 2.3.3 on all
+# 12 batch datasets; test R17d guards it).
+
+R17_DISTINCT_CAP = 2 ** 20  # distinct values the profile keeps per column
+R17_LEAKAGE_MAX = 20        # upper end of the R11 leakage window (2-20 values)
+
+
+def _parser_block_rows(width: int) -> int:
+    """Rows per internal block of pandas' C reader for a header of `width`
+    columns (pandas/_libs/parsers.pyx, TextReader: buffer_lines)."""
+    heuristic = 2 ** 20 // max(int(width), 1)
+    rows = 1
+    while rows * 2 < heuristic:
+        rows *= 2
+    return rows
+
+
+def _common_dtype(dtypes) -> np.dtype:
+    """The type a whole-file read gives a column whose blocks were read with
+    these types: pandas' own rule for joining the blocks (concat_compat, as
+    in pandas.io.parsers.c_parser_wrapper._concatenate_chunks)."""
+    from pandas.core.dtypes.concat import concat_compat
+    dtypes = list(dict.fromkeys(dtypes))
+    if len(dtypes) == 1:
+        return dtypes[0]
+    return concat_compat([np.empty(1, dtype=d) for d in dtypes]).dtype
+
+
+def _sniff_delimiter(path_or_buffer) -> Optional[str]:
+    """The delimiter of a CSV, sniffed from its first 8,192 characters among
+    the ones real-world exports use (comma, semicolon, tab, pipe); None when
+    sniffing is inconclusive. Moved here from smart_read_csv in v3.11.5 (R17)
+    so the chunked reader sniffs exactly as smart_read_csv does."""
+    # Get a text sample to sniff, without consuming a file-like object
+    # the caller still needs pd.read_csv to read from afterwards.
+    sample = ""
+    seekable_buffer = hasattr(path_or_buffer, "read") and hasattr(path_or_buffer, "seek")
+    try:
+        if seekable_buffer:
+            start = path_or_buffer.tell()
+            raw = path_or_buffer.read(8192)
+            path_or_buffer.seek(start)
+            sample = raw.decode("utf-8", errors="ignore") if isinstance(raw, bytes) else raw
+        elif isinstance(path_or_buffer, str) and os.path.exists(path_or_buffer):
+            with open(path_or_buffer, "r", encoding="utf-8", errors="ignore") as f:
+                sample = f.read(8192)
+    except Exception:
+        sample = ""  # sniffing is best-effort; fall through to pandas' own detection
+
+    detected_sep = None
+    if sample:
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+            detected_sep = dialect.delimiter
+        except csv.Error:
+            detected_sep = None  # inconclusive -- let pandas try sep=None below
+    return detected_sep
+
+
+class _ColumnFacts:
+    """What the profile (pass B) records about one column of the file."""
+
+    def __init__(self):
+        self.missing = 0
+        self.uniques = None      # distinct non-missing values; None past the cap
+        self.over_cap = False
+        self.head = None         # first 50 non-missing values, in the column's type
+        self.pairs = None        # counts of (value as text, coded target), up to 20 values
+        self.counting = True     # False once the column passes 20 values or the cap
+
+
+class _TableProfile:
+    """v3.11.5 (R17): the facts about every column of the file that mapping,
+    the data-quality check and predictor eligibility (R11) need, so that no
+    step has to hold the whole file."""
+
+    def __init__(self, source: "_TableSource", facts: List[_ColumnFacts]):
+        self.source = source
+        self.columns = list(source.columns)
+        self.n_rows = int(source.n_rows)
+        self.dtypes = dict(zip(self.columns, source.dtypes))
+        self._facts = dict(zip(self.columns, facts))
+        self._exact = {}
+
+    def head(self, column) -> pd.Series:
+        """The column's first 50 non-missing values (map_column)."""
+        return self._facts[column].head
+
+    def missing(self, column) -> int:
+        return int(self._facts[column].missing)
+
+    def distinct(self, column) -> Optional[int]:
+        """The exact number of distinct non-missing values, as Series.nunique;
+        None when the column has more than R17_DISTINCT_CAP of them."""
+        if column in self._exact:
+            return self._exact[column]
+        f = self._facts[column]
+        return None if f.over_cap else int(len(f.uniques))
+
+    def exact_distinct(self, column) -> int:
+        """The exact count even past the cap: that one column read alone."""
+        n = self.distinct(column)
+        if n is None:
+            n = int(self.source.read_columns([self.source.position(column)]).iloc[:, 0].nunique(dropna=True))
+            self._exact[column] = n
+        return n
+
+    def crosstab(self, column) -> Optional[pd.Series]:
+        """Counts of (value as text, coded target) for a column of at most
+        20 distinct values: pd.crosstab(s.astype(str), y) as a Series."""
+        return self._facts[column].pairs
+
+
+class _TableSource:
+    """v3.11.5 (R17, D15): the user's table, read one parser block at a time.
+
+    A file is read with smart_read_csv's options (delimiter sniffed once,
+    decimals read exactly, R12); an in-memory table is the caller's own,
+    read and never modified (R12, amended by R17, decision H4), in slices of
+    the same size. Every chunk gives each column its common type (pass A),
+    so every value is the one a whole-file read gives."""
+
+    def __init__(self, file_path: Optional[str] = None, frame: Optional[pd.DataFrame] = None):
+        self.path = None
+        self.frame = None
+        self.options = None
+        if frame is not None:
+            self.frame = frame
+            self.columns = list(frame.columns)
+            self.dtypes = list(frame.dtypes)
+            self.n_rows = len(frame)
+        else:
+            # The header through smart_read_csv itself: the same delimiter
+            # sniffing and the same one-column check as a whole-file read.
+            self.columns = list(smart_read_csv(file_path, nrows=0).columns)
+            self.path = file_path
+            self.options = {"float_precision": "round_trip"}
+            sep = _sniff_delimiter(file_path)
+            if sep:
+                self.options["sep"] = sep
+            self.dtypes = None   # set by scan() (pass A)
+            self.n_rows = None
+        self.width = len(self.columns)
+        self.block = _parser_block_rows(self.width)
+
+    def position(self, column) -> Optional[int]:
+        return self.columns.index(column) if column in self.columns else None
+
+    def chunks(self, positions: Optional[List[int]] = None):
+        """Yield (first row, chunk) for the columns at `positions` (every
+        column when None), in file order, one parser block at a time, each
+        column in its common type once scan() has run."""
+        usecols = None if positions is None else sorted(positions)
+        positions = list(range(self.width)) if positions is None else sorted(positions)
+        if self.frame is not None:
+            for start in range(0, len(self.frame), self.block):
+                part = self.frame.iloc[start:start + self.block, positions]
+                part.index = pd.RangeIndex(start, start + len(part))
+                yield start, part
+            return
+        start = 0
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # pandas' DtypeWarning for mixed blocks, as before
+            with pd.read_csv(self.path, usecols=usecols, chunksize=self.block, **self.options) as reader:
+                for part in reader:
+                    part.index = pd.RangeIndex(start, start + len(part))
+                    if self.dtypes is not None:
+                        cast = {name: self.dtypes[p] for name, p in zip(part.columns, positions)
+                                if part[name].dtype != self.dtypes[p]}
+                        if cast:
+                            part = part.astype(cast)
+                    yield start, part
+                    start += len(part)
+
+    def scan(self, target: Optional[str]) -> Optional[pd.Series]:
+        """Pass A: every column's common type and the row count; returns the
+        target column (None when the file has no such column)."""
+        t = self.position(target) if target is not None else None
+        if self.frame is not None:
+            return self.frame.iloc[:, t].reset_index(drop=True) if t is not None else None
+        seen = [[] for _ in range(self.width)]
+        parts, n = [], 0
+        for _, part in self.chunks():
+            for p in range(self.width):
+                seen[p].append(part.iloc[:, p].dtype)
+            if t is not None:
+                parts.append(part.iloc[:, t])
+            n += len(part)
+        self.dtypes = [_common_dtype(d) if d else np.dtype(object) for d in seen]
+        self.n_rows = n
+        if t is None:
+            return None
+        return pd.concat([s.astype(self.dtypes[t]) for s in parts]) if parts else None
+
+    def profile(self, keep: List[int], y: Optional[np.ndarray]) -> Tuple[_TableProfile, pd.DataFrame]:
+        """Pass B: the profile of every column, and the working table of the
+        columns at `keep`, in file order, row labels 0 to n-1. y is the coded
+        target, row by row, for the R11 leakage counts (None: not counted)."""
+        facts = [_ColumnFacts() for _ in range(self.width)]
+        keep = sorted(keep)
+        kept = []
+        for start, part in self.chunks():
+            yy = y[start:start + len(part)] if y is not None else None
+            has_y = (~np.isnan(yy)) if yy is not None else None
+            for p in range(self.width):
+                s = part.iloc[:, p]
+                f = facts[p]
+                f.missing += int(s.isna().sum())
+                present = s.dropna()
+                if f.head is None:
+                    f.head = present.iloc[:50]
+                elif len(f.head) < 50:
+                    f.head = pd.concat([f.head, present.iloc[:50 - len(f.head)]])
+                if not f.over_cap:
+                    values = present.to_numpy()
+                    f.uniques = pd.unique(values if f.uniques is None else np.concatenate([f.uniques, values]))
+                    if len(f.uniques) > R17_DISTINCT_CAP:
+                        f.over_cap, f.uniques = True, None
+                if f.counting and (f.over_cap or len(f.uniques) > R17_LEAKAGE_MAX):
+                    f.counting, f.pairs = False, None
+                if yy is not None and f.counting:
+                    counts = pd.DataFrame({"value": s.astype(str).to_numpy()[has_y],
+                                           "y": yy[has_y]}).value_counts()
+                    f.pairs = counts if f.pairs is None else f.pairs.add(counts, fill_value=0).astype("int64")
+            if keep:
+                kept.append(part.iloc[:, keep])
+        for p, f in enumerate(facts):
+            if f.head is None:  # a file with no rows
+                f.head, f.uniques = pd.Series([], dtype=self.dtypes[p]), np.array([])
+            f.head = f.head.reset_index(drop=True)
+        if keep and kept:
+            table = pd.concat(kept)
+            table.index = pd.RangeIndex(len(table))
+        else:
+            table = pd.DataFrame(index=pd.RangeIndex(self.n_rows))
+            for p in keep:
+                table[self.columns[p]] = pd.Series([], dtype=self.dtypes[p])
+        return _TableProfile(self, facts), table
+
+    def read_columns(self, positions: List[int]) -> pd.DataFrame:
+        """Pass C (and an exact distinct count): the columns at `positions`
+        in full, in file order, row labels 0 to n-1."""
+        parts = [part for _, part in self.chunks(positions)]
+        if not parts:
+            return pd.DataFrame({self.columns[p]: pd.Series([], dtype=self.dtypes[p]) for p in sorted(positions)})
+        table = pd.concat(parts)
+        table.index = pd.RangeIndex(len(table))
+        return table
+
+    def write(self, out_path: str, rows: np.ndarray, weights: Optional[np.ndarray]) -> int:
+        """Pass D (R12): write the user's data, rows `rows` (positions in the
+        input) in that order, plus WEIGHT_COLUMN when weights are given, to
+        out_path. Every row in input order streams chunk by chunk. A legacy
+        resampling method (repeated and reordered rows) gathers the rows it
+        uses first: one full-width copy of them (decision H3). Returns the
+        number of columns written."""
+        rows = np.asarray(rows)
+        n_columns = self.width + (1 if weights is not None and WEIGHT_COLUMN not in self.columns else 0)
+
+        def emit(i, part, w):
+            if w is not None:
+                part = part.assign(**{WEIGHT_COLUMN: w})
+            part.to_csv(out_path, index=False, header=(i == 0), mode="w" if i == 0 else "a")
+
+        if len(rows) == 0:
+            emit(0, self.read_columns(list(range(self.width))).iloc[:0], weights)
+            return n_columns
+        if len(rows) == self.n_rows and np.array_equal(rows, np.arange(self.n_rows)):
+            for i, (start, part) in enumerate(self.chunks()):
+                emit(i, part, weights[start:start + len(part)] if weights is not None else None)
+            return n_columns
+        if self.frame is not None:
+            pick = lambda take: self.frame.iloc[take]
+        else:
+            wanted = np.unique(rows)
+            pieces = []
+            for start, part in self.chunks():
+                inside = wanted[(wanted >= start) & (wanted < start + len(part))]
+                if len(inside):
+                    pieces.append(part.loc[inside])
+            gathered = pd.concat(pieces)
+            pick = lambda take: gathered.loc[take]
+        for i, start in enumerate(range(0, len(rows), self.block)):
+            emit(i, pick(rows[start:start + self.block]),
+                 weights[start:start + self.block] if weights is not None else None)
+        return n_columns
+
+
+# ============================================================================
 # DELIMITER-AWARE CSV LOADING
 # ============================================================================
 
