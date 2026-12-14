@@ -2164,6 +2164,11 @@ def smart_read_csv(path_or_buffer, **kwargs):
     as-is (no sniffing) since an explicit delimiter is the user
     overriding auto-detection, exactly like target_column.
     """
+    # v3.11.1 (R12): read decimals exactly. pandas' default converter is
+    # not exact (HMDA: 43,824 of 180,056 probabilities came back one unit
+    # off in the last digit), so the values measured and delivered would
+    # not be the values in the file.
+    kwargs.setdefault("float_precision", "round_trip")
     if "sep" in kwargs or "delimiter" in kwargs:
         return pd.read_csv(path_or_buffer, **kwargs)
 
@@ -7185,11 +7190,21 @@ class UniversalBiasClean:
             logger.info("PHASE 1: DATASET LOADING")
             logger.info(f"{'='*80}")
 
+            # v3.11.1 (R12): self.original_df is the working frame (Age and
+            # SES may be banded, the target coded 0/1). The delivered file
+            # is built from the user's data itself: the input file read
+            # again at export, or an untouched copy of an in-memory table.
+            # Row labels are positions in the input, so delivered rows can
+            # be taken from it by position.
+            self._input_path = None
+            self._input_frame = None
             if df is not None:
-                self.original_df = df.copy()
+                self.original_df = df.copy().reset_index(drop=True)
+                self._input_frame = self.original_df.copy()
                 logger.info(f"Loaded DataFrame from memory")
             elif file_path:
                 self.original_df = smart_read_csv(file_path)
+                self._input_path = os.path.abspath(file_path)
                 logger.info(f"Loaded CSV: {file_path}")
             else:
                 raise ValueError("Must provide either file_path or df")
@@ -8747,9 +8762,17 @@ class UniversalBiasClean:
             # export and would throw off the column count reported in
             # audit_trail.json -- drop them from the export only;
             # self.corrected_df itself is untouched for anything upstream.
-            export_df = export_df.drop(
-                columns=[c for c in ("biasclean_target", "svm_fair_target") if c in export_df.columns]
-            )
+            # v3.11.1 (R12): the delivered file is the user's data. Its rows
+            # and columns come from the input itself (read again, exactly),
+            # never from the working frame, whose Age and SES may be banded
+            # and whose target is coded 0/1; only the row positions and the
+            # sample_weight column come from the correction. Under a legacy
+            # resampling method a row position repeats for each copy.
+            source = (smart_read_csv(self._input_path) if self._input_path
+                      else self._input_frame)
+            export_df = source.iloc[self.corrected_df.index.to_numpy()]
+            if WEIGHT_COLUMN in self.corrected_df.columns:
+                export_df = export_df.assign(**{WEIGHT_COLUMN: self.corrected_df[WEIGHT_COLUMN].to_numpy()})
             export_df.to_csv("biasclean_results/corrected_dataset.csv", index=False)
 
         diagnostics = self.results.get("diagnostics", {})
