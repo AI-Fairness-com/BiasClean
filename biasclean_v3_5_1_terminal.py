@@ -26,10 +26,23 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.2
+Version: 3.11.3
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.2: 14 December 2026
+Date: January 2026 (first release); version 3.11.3: 14 December 2026
+
+Changelog (3.11.2 -> 3.11.3): R15, A FOLD THRESHOLD NEVER SITS ON A
+TRAINING SCORE (D13). Found by the native-vs-Docker agreement check:
+ACS disagreed on per-group TPR (up to 0.0045). Each fold's threshold
+is a quantile of the training scores; with categorical predictors many
+rows share one score, and when the quantile landed on such a block,
+test rows with that score were classed by rounding (score > threshold).
+R15: when the quantile lies within 1e-9 (relative) of a block of tied
+training scores, the threshold is the midpoint between that block and
+the next block above it; otherwise it is the quantile, unchanged. Test
+R15. Batch: thresholds move in ACS, COMPAS, OpenIntro and StudentInfo;
+ACS per-group original TPRs move by at most 0.008; AUCs, scores,
+weights, delivered files and decisions unchanged.
 
 Changelog (3.11.1 -> 3.11.2): R13 AND R14, RESULTS NO LONGER DEPEND ON
 ARITHMETIC NOISE (D11, D12). Found by the native-vs-Docker agreement
@@ -2053,7 +2066,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.2"
+__version__ = "3.11.3"
 
 # ============================================================================
 
@@ -2788,6 +2801,28 @@ def _wilson_interval(k: int, n: int) -> Optional[List[float]]:
     centre = (k + Z_95 ** 2 / 2.0) / denom
     half = Z_95 * np.sqrt(n) / denom * np.sqrt(p * (1.0 - p) + Z_95 ** 2 / (4.0 * n))
     return [float(p), float(max(0.0, centre - half)), float(min(1.0, centre + half))]
+
+
+def _threshold_between_scores(scores, q: float, rel_tol: float = 1e-9) -> float:
+    """v3.11.3 (R15): a fold threshold never sits on a training score.
+    Distinct scores within rel_tol (relative to 1 or their size) of their
+    neighbour form one block. When the quantile q lies within rel_tol of a
+    block, the threshold is the midpoint between that block and the next
+    block above it (above the top score if there is none), so rows tied
+    with q stay negative, as in exact arithmetic, whatever the rounding.
+    Otherwise q lies in a gap between scores and is returned unchanged."""
+    s = np.unique(np.asarray(scores, dtype=float))
+    q = float(q)
+    tol = rel_tol * np.maximum(1.0, np.abs(s))
+    on = np.nonzero(np.abs(s - q) <= np.maximum(tol, rel_tol * max(1.0, abs(q))))[0]
+    if on.size == 0:
+        return q
+    top = int(on[-1])
+    while top + 1 < s.size and s[top + 1] - s[top] <= tol[top]:
+        top += 1
+    if top + 1 < s.size:
+        return float((s[top] + s[top + 1]) / 2.0)
+    return float(s[top] + tol[top])
 
 
 def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[str],
