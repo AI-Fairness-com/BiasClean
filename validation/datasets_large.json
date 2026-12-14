@@ -1,0 +1,10 @@
+{
+  "_note": "BiasClean batch-runner settings for the two large Justice datasets (Pathway step 6, approved 14 Dec 2026). Kept apart from datasets.json so the 12-dataset baseline is unchanged. The files are not in the repo (GitHub's size limit): run with --settings validation/datasets_large.json --data-root /Volumes/Storge/APIs/BiasClean_V3_API. 'threshold' and 'svm' are the fixed answers to the interactive prompts. Feasibility trial: Audit-First only, no predictors (R11 not run); pass = run completes and peak memory is at most 30 GB. Edit only with Hamid's approval.",
+  "modes": ["audit_first"],
+  "datasets": [
+    {"id": "okc", "domain": "justice", "file": "Justice_Real Datasets/ok_oklahoma_city_2023_01_26.csv", "target": "citation_issued", "threshold": 0.80, "svm": false},
+    {"id": "nc",  "domain": "justice", "file": "Justice_Real Datasets/nc_statewide_2020_04_01.csv",    "target": "citation_issued", "threshold": 0.80, "svm": false}
+  ],
+  "_predictors_note": "R11 (decision F): predictors are chosen in a later step, after the feasibility trial. Until then neither dataset runs the accuracy check.",
+  "predictors": {}
+}
