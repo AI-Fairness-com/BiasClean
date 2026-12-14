@@ -26,10 +26,29 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.6
+Version: 3.11.7
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.6: 14 December 2026
+Date: January 2026 (first release); version 3.11.7: 14 December 2026
+
+Changelog (3.11.6 -> 3.11.7): R19, A FIT COUNTS ONLY WHEN THE SOLVER
+REPORTS CONVERGENCE (D17). Found by the North Carolina trial: each
+fold's reference classifier (16.2 million training rows, 63,479
+one-hot columns) stopped at R14's limit of 1,000 iterations with its
+largest gradient component at 5.8e-5, and its AUC was still reported.
+R14's tolerance (1e-10) is below the square root of machine precision,
+so it practically never decides (Zhu et al. 1997, section 3); converged
+fits end on L-BFGS-B's relative-reduction test. R19: every logistic
+regression (the reference classifier and the legacy Preferential
+Sampling ranker) is built with an iteration limit of 15,000, scipy's
+own limit on function evaluations, and counts only when L-BFGS-B
+reports convergence (no scikit-learn ConvergenceWarning). A reference
+model that does not converge is not measured, naming the fold and the
+solver's message; a ranker that does not converge is unavailable
+(uniform-random selection), with the message in the rebalance log.
+Each fold records each model's iterations and solver message. Tests
+R19a-d. Batch: no fit on the 12 datasets raised a warning at 1,000
+iterations, so results are unchanged apart from the new fields.
 
 Changelog (3.11.5 -> 3.11.6): R18, A WEIGHTED RATE DEPENDS ONLY ON THE
 VALUES (D16). Found by the R17 batch on the Mac: three after_gap fields
@@ -2109,7 +2128,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.6"
+__version__ = "3.11.7"
 
 # ============================================================================
 
@@ -3045,6 +3064,30 @@ UTILITY_REASON_TEXT = {
     "high_cardinality": "too many categories (fewer than 25 rows each on average)",
 }
 Z_95 = 1.959963984540054
+# v3.11.7 (R19, D17): the iteration limit of every logistic regression the
+# pipeline fits: scipy's own limit on L-BFGS-B function evaluations (maxfun,
+# 15,000, which scikit-learn leaves unchanged), so no limit of the pipeline
+# stops a fit before scipy's own limits do.
+LR_MAX_ITER = 15000
+
+
+def _fit_logistic(fit, model) -> Tuple[int, Optional[str]]:
+    """v3.11.7 (R19, D17): run fit() and report (iterations, message).
+    A fit counts only when L-BFGS-B reports convergence (status 0: its
+    gradient or relative-reduction test; Zhu et al. 1997, section 3).
+    scikit-learn 1.6.1 raises a ConvergenceWarning exactly when the status
+    is not 0 (utils/optimize.py, _check_optimize_result), so message is
+    None when the fit converged and otherwise the warning's first
+    paragraph, which carries the status and scipy's reason. model is the
+    fitted LogisticRegression (n_iter_)."""
+    import warnings as _warnings
+    from sklearn.exceptions import ConvergenceWarning
+    with _warnings.catch_warnings(record=True) as caught:
+        _warnings.simplefilter("always", ConvergenceWarning)
+        fit()
+    found = [str(c.message) for c in caught if issubclass(c.category, ConvergenceWarning)]
+    message = " ".join(found[0].split("\n\n")[0].split()) if found else None
+    return int(model.n_iter_[0]), message
 
 
 def _utility_candidates(df: pd.DataFrame, target_column: str,
@@ -3207,8 +3250,9 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
                             weight_solver=None) -> Dict[str, Any]:
     """v3.11.0 (R11): stratified k-fold cross-validation of the reference
     classifier: logistic regression with scikit-learn's defaults (L2, C = 1,
-    lbfgs) fitted to its optimum (tol = 1e-10, max_iter = 1000; v3.11.2,
-    R14); numeric predictors median-filled and
+    lbfgs), tol = 1e-10 (v3.11.2, R14), and counted only when L-BFGS-B
+    reports convergence, with an iteration limit of 15,000 (v3.11.7, R19:
+    _fit_logistic); numeric predictors median-filled and
     standardised, the others one-hot encoded with blank as its own category;
     every step fitted on the training fold only. "original" is trained
     unweighted; "corrected" (when weight_solver is given) with the weights
@@ -3222,15 +3266,17 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
     would sit on a block of tied training scores is moved to the gap above
     it (v3.11.3, R15: _threshold_between_scores). If a training fold's
     weights do not meet the R4 rules, the corrected model stops there and
-    corrected_failed names the fold."""
-    import warnings as _warnings
+    corrected_failed names the fold. v3.11.7 (R19): each fold records each
+    model's iterations and solver message (None when it converged); if the
+    original model does not converge, cross-validation stops and
+    original_failed is (fold, message); if the corrected model does not
+    converge, it stops there, corrected_failed names the fold and
+    corrected_message gives the solver's message."""
     from sklearn.model_selection import StratifiedKFold
     from sklearn.compose import ColumnTransformer
     from sklearn.pipeline import make_pipeline
     from sklearn.impute import SimpleImputer
     from sklearn.preprocessing import OneHotEncoder, StandardScaler
-    from sklearn.exceptions import ConvergenceWarning
-
     y = rows[target].to_numpy(dtype=int)
     X = rows[predictors].copy()
     numeric = [c for c in predictors if pd.api.types.is_numeric_dtype(X[c])]
@@ -3246,6 +3292,7 @@ def _utility_cross_validate(rows: pd.DataFrame, target: str, predictors: List[st
     positive = {m: np.zeros(len(y), dtype=bool) for m in models}
     fold_of = np.full(len(y), -1, dtype=int)
     folds, convergence_warnings, corrected_failed = [], 0, None
+    original_failed, corrected_message = None, None
     for v, (train, test) in enumerate(splitter.split(np.zeros(len(y)), y)):
         fold_of[test] = v
         entry = {"fold": v + 1, "rows_train": int(len(train)), "rows_test": int(len(test))}
