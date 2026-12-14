@@ -29,6 +29,7 @@ Fields that do not exist in the baseline and that these tests define:
   features.<F>.worst_groups_tied_initial / _final, and
   features.<F>.ci_significance_*.worst_groups_tied   tied groups (R13)
   utility.fold_detail[k].convergence                 fits converged (R14)
+  utility.fold_detail[k].threshold_*                 in a gap, not on a score (R15)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -853,6 +854,62 @@ class R14_ClassifierConvergence(unittest.TestCase):
             self.assertLessEqual(float(np.max(np.abs(a1 - a0))), 1e-9)
         with self.subTest("no fit stopped at the iteration limit"):
             self.assertEqual(u0.get("convergence_warnings"), 0)
+
+# ---------------------------------------------------------------------------
+# R15  Fold thresholds sit between scores (D13)
+# ---------------------------------------------------------------------------
+
+class R15_ThresholdBetweenScores(unittest.TestCase):
+    """R15 (D13), function-level (approved exception, like R11b-c): the
+    fold threshold lies in the gap between two distinct training scores,
+    never on a score. Training scores within 1e-9 of each other (relative)
+    form one block; the threshold is the midpoint between the block holding
+    the quantile and the next block above it. Rows tied with the quantile
+    stay negative, as in exact arithmetic, whatever the rounding."""
+
+    @staticmethod
+    def _data():
+        """One categorical predictor with four levels, so every row's score
+        is one of four values and the quantile falls on a block of tied
+        scores."""
+        rng = np.random.RandomState(15)
+        n = 2000
+        level = rng.choice(["a", "b", "c", "d"], n)
+        rate = pd.Series(level).map({"a": 0.2, "b": 0.35, "c": 0.5, "d": 0.7}).to_numpy()
+        return pd.DataFrame({"level": level, "y": binary_outcome(rng, rate)})
+
+    def test_R15_rounding_of_tied_scores_does_not_change_positives(self):
+        """Raising every test score by one unit in the last place (what
+        another platform's arithmetic can do to a row tied with the
+        threshold) leaves every fold's positive predictions unchanged."""
+        from unittest import mock
+        from sklearn.pipeline import Pipeline
+        df = self._data()
+        plain = bc._utility_cross_validate(df, "y", ["level"])
+        original = Pipeline.predict_proba
+        calls = {"n": 0}
+
+        def nudged(self_, X, **kwargs):
+            proba = original(self_, X, **kwargs)
+            calls["n"] += 1
+            if calls["n"] % 2 == 0:  # the test-fold call of each fit
+                proba = proba.copy()
+                proba[:, 1] = np.nextafter(proba[:, 1], np.inf)
+            return proba
+
+        with mock.patch.object(Pipeline, "predict_proba", nudged):
+            shifted = bc._utility_cross_validate(df, "y", ["level"])
+        p0 = plain["positive"]["original"]
+        p1 = shifted["positive"]["original"]
+        with self.subTest("same positive predictions after a one-ulp shift"):
+            self.assertEqual(int((p0 != p1).sum()), 0,
+                             "%d of %d rows changed class" % (int((p0 != p1).sum()), len(p0)))
+        scores = plain["scores"]["original"]
+        thresholds = [f["threshold_original"] for f in plain["folds"]]
+        with self.subTest("no score equals its fold's threshold"):
+            on = sum(int((scores[plain["fold_of"] == k] == t).sum()) for k, t in enumerate(thresholds))
+            self.assertEqual(on, 0, "%d test rows score exactly the threshold" % on)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
