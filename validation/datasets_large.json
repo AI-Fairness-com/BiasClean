@@ -5,6 +5,6 @@
     {"id": "okc", "domain": "justice", "file": "Justice_Real Datasets/ok_oklahoma_city_2023_01_26.csv", "target": "outcome", "threshold": 0.80, "svm": false},
     {"id": "nc",  "domain": "justice", "file": "Justice_Real Datasets/nc_statewide_2020_04_01.csv",    "target": "citation_issued", "threshold": 0.80, "svm": false}
   ],
-  "_predictors_note": "R11 (decision F): predictors are chosen in a later step, after the feasibility trial. Until then neither dataset runs the accuracy check.",
-  "predictors": {}
+  "_predictors_note": "R11 (decision F, approved 14 Dec 2026): fixed predictors chosen at the prediction point 'when the stop begins' (Kaufman, Rosset, Perlich and Stitelman 2012, section 3.2). nc: officer_id_hash, department_name, reason_for_stop. Left out: versions of the outcome (raw_action_description, arrest_made, warning_issued, outcome come from the same action field as citation_issued); search and frisk columns (decided after the stop began, and a search can follow an arrest); date (random folds would put each day's stops in both training and test rows; ibid., section 3.3). okc has no list: its outcome is recorded only for the 218,604 rows of 2018-2020 and every other row is coded citation, so okc is the R17 memory test only and no bias or accuracy result is reported for it. Edit only with Hamid's approval.",
+  "predictors": {"nc": ["officer_id_hash", "department_name", "reason_for_stop"]}
 }
