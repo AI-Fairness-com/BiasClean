@@ -26,10 +26,28 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.4
+Version: 3.11.5
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.4: 14 December 2026
+Date: January 2026 (first release); version 3.11.5: 14 December 2026
+
+Changelog (3.11.4 -> 3.11.5): R17, MEMORY GROWS WITH THE COLUMNS USED
+(D15). Found by the large-dataset trial: North Carolina (20.3 million
+rows, 29 columns) needed an estimated 80 GB at peak against the Mac's
+36 GB, because the whole file was held, copied and read again at
+export although the analysis uses a handful of its columns. R17: peak
+memory grows with the rows times the columns the analysis uses, not
+with the file's width. The file is read one pandas parser block at a
+time, in four passes: every column's type and the target; a profile of
+every column plus the working table (the target, every column whose
+name matches a protected feature, BiasClean's own column names); the
+chosen predictors; and the delivered file, written chunk by chunk.
+Every column takes the type a whole-file read gives it, so results do
+not change. An in-memory table is the caller's own, read and never
+modified, not copied (R12 amended). Legacy reweighing and Preferential
+Sampling keep their results but are not bound by R17 (decision H3).
+Tests R17a-d. Batch: 12 datasets, both modes, identical to 3.11.4
+apart from the version.
 
 Changelog (3.11.3 -> 3.11.4): R16, A TARGET NEEDS TWO OUTCOMES (D14).
 Found by the large-dataset trial: Oklahoma City's citation_issued is
@@ -2077,7 +2095,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.4"
+__version__ = "3.11.5"
 
 # ============================================================================
 
@@ -2535,29 +2553,9 @@ def smart_read_csv(path_or_buffer, **kwargs):
     if "sep" in kwargs or "delimiter" in kwargs:
         return pd.read_csv(path_or_buffer, **kwargs)
 
-    # Get a text sample to sniff, without consuming a file-like object
-    # the caller still needs pd.read_csv to read from afterwards.
-    sample = ""
-    seekable_buffer = hasattr(path_or_buffer, "read") and hasattr(path_or_buffer, "seek")
-    try:
-        if seekable_buffer:
-            start = path_or_buffer.tell()
-            raw = path_or_buffer.read(8192)
-            path_or_buffer.seek(start)
-            sample = raw.decode("utf-8", errors="ignore") if isinstance(raw, bytes) else raw
-        elif isinstance(path_or_buffer, str) and os.path.exists(path_or_buffer):
-            with open(path_or_buffer, "r", encoding="utf-8", errors="ignore") as f:
-                sample = f.read(8192)
-    except Exception:
-        sample = ""  # sniffing is best-effort; fall through to pandas' own detection
-
-    detected_sep = None
-    if sample:
-        try:
-            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
-            detected_sep = dialect.delimiter
-        except csv.Error:
-            detected_sep = None  # inconclusive -- let pandas try sep=None below
+    # v3.11.5 (R17): the sniffing moved, unchanged, to _sniff_delimiter, so
+    # the chunked reader (_TableSource) detects the delimiter the same way.
+    detected_sep = _sniff_delimiter(path_or_buffer)
 
     if detected_sep:
         df = pd.read_csv(path_or_buffer, sep=detected_sep, **kwargs)
@@ -3030,7 +3028,8 @@ Z_95 = 1.959963984540054
 
 
 def _utility_candidates(df: pd.DataFrame, target_column: str,
-                        protected_columns: Optional[List[str]] = None) -> Dict[str, Any]:
+                        protected_columns: Optional[List[str]] = None,
+                        profile: Optional["_TableProfile"] = None) -> Dict[str, Any]:
     """v3.11.0 (R11, decisions F and G): the columns a user may choose as
     predictors of the reference classifier. Data quality only, never the
     column's association with the outcome. A column is left off at the first
@@ -3045,6 +3044,13 @@ def _utility_candidates(df: pd.DataFrame, target_column: str,
     values, observed on half the rows or more, per-value majority class at
     98% purity or more) stays eligible with a "possible_leakage" warning: only
     a person can judge leakage (Kaufman et al. 2011, section 5).
+    v3.11.5 (R17): with the file's profile (_TableProfile), every column of
+    the file is checked, in file order: a column of df from df itself (Age and
+    SES may be banded, the target coded, as before), any other column from
+    the profile, which gives the same facts. A column with more distinct
+    values than R17_DISTINCT_CAP is read alone for its exact count only when
+    a check depends on it; otherwise its count stands as infinity, which
+    every check here treats as the exact count would.
     Returns {"eligible": [...] in file order, "excluded": {column: reason},
     "warnings": {column: "possible_leakage"}}."""
     protected = set(protected_columns or [])
@@ -3053,23 +3059,39 @@ def _utility_candidates(df: pd.DataFrame, target_column: str,
     max_categories = n_rows / (config.THRESHOLDS["min_samples_per_group"] / 2.0)
     y = df[target_column] if target_column in df.columns else None
     eligible, excluded, warned = [], {}, {}
-    for column in df.columns:
-        s = df[column]
-        n_unique = s.nunique(dropna=True)
+    for column in (profile.columns if profile is not None else df.columns):
+        id_name = re.search(UTILITY_ID_PATTERN, str(column), re.IGNORECASE)
+        if profile is None or column in df.columns:
+            s = df[column]
+            n_unique = s.nunique(dropna=True)
+            is_float = pd.api.types.is_float_dtype(s)
+            is_numeric = pd.api.types.is_numeric_dtype(s)
+            missing_share = s.isna().mean() if n_rows > 0 else 0.0
+        else:
+            dtype = profile.dtypes[column]
+            is_float = pd.api.types.is_float_dtype(dtype)
+            is_numeric = pd.api.types.is_numeric_dtype(dtype)
+            n_missing = profile.missing(column)
+            missing_share = n_missing / n_rows if n_rows > 0 else 0.0
+            n_unique = profile.distinct(column)
+            if n_unique is None:
+                needed = not id_name and ((not is_float and n_missing == 0) or
+                                          (not is_numeric and R17_DISTINCT_CAP < max_categories))
+                n_unique = profile.exact_distinct(column) if needed else float("inf")
         if column == target_column:
             reason = "target"
         elif column in UTILITY_INTERNAL_COLUMNS:
             reason = "pipeline_column"
         elif column in protected:
             reason = "protected"
-        elif (re.search(UTILITY_ID_PATTERN, str(column), re.IGNORECASE)
-              or (n_rows > 0 and n_unique == n_rows and not pd.api.types.is_float_dtype(s))):
+        elif (id_name
+              or (n_rows > 0 and n_unique == n_rows and not is_float)):
             reason = "identifier"
-        elif n_rows > 0 and s.isna().mean() > max_missing:
+        elif n_rows > 0 and missing_share > max_missing:
             reason = "missing"
         elif n_unique < 2:
             reason = "constant"
-        elif not pd.api.types.is_numeric_dtype(s) and n_unique > max_categories:
+        elif not is_numeric and n_unique > max_categories:
             reason = "high_cardinality"
         else:
             reason = None
@@ -3078,12 +3100,20 @@ def _utility_candidates(df: pd.DataFrame, target_column: str,
             continue
         eligible.append(column)
         if y is not None and 2 <= n_unique <= 20:
-            try:
-                crosstab = pd.crosstab(s.astype(str), y)
-            except Exception:
-                continue
-            total = crosstab.values.sum()
-            if total and total >= 0.5 * len(y) and crosstab.max(axis=1).sum() / total >= 0.98:
+            if profile is None or column in df.columns:
+                try:
+                    crosstab = pd.crosstab(s.astype(str), y)
+                except Exception:
+                    continue
+                total = crosstab.values.sum()
+                purest = crosstab.max(axis=1).sum()
+            else:
+                counts = profile.crosstab(column)
+                if counts is None:
+                    continue
+                total = int(counts.sum())
+                purest = int(counts.groupby(level=0).max().sum())
+            if total and total >= 0.5 * len(y) and purest / total >= 0.98:
                 warned[column] = "possible_leakage"
     return {"eligible": eligible, "excluded": excluded, "warnings": warned}
 
@@ -3344,8 +3374,10 @@ class PreMitigationAuditor:
     def __init__(self, domain_weights: dict):
         self.weights = domain_weights
 
-    def audit(self, df: pd.DataFrame, target: str, feature_map: dict) -> dict:
-        """Complete pre-mitigation audit"""
+    def audit(self, df: pd.DataFrame, target: str, feature_map: dict, profile=None) -> dict:
+        """Complete pre-mitigation audit. v3.11.5 (R17): profile (_TableProfile)
+        gives the missing cells of the file's columns that df does not hold."""
+        self.profile = profile
         logger.info(f"\n{'='*80}")
         logger.info("BIASCLEAN v3.0: PRE-MITIGATION AUDIT")
         logger.info(f"{'='*80}")
@@ -3377,8 +3409,16 @@ class PreMitigationAuditor:
             if not (config.THRESHOLDS["pos_rate_lower"] <= pos_rate <= config.THRESHOLDS["pos_rate_upper"]):
                 warnings.append(f"Class imbalance: {pos_rate:.1%} positive")
 
-        # Missing data (v2.7 line 512)
-        missing_pct = df.isnull().sum().sum() / (n * len(df.columns))
+        # Missing data (v2.7 line 512). v3.11.5 (R17): over every column of
+        # the file -- the working table's own columns from df, the rest from
+        # the profile.
+        profile = getattr(self, "profile", None)
+        if profile is not None:
+            n_missing = sum(int(df[c].isnull().sum()) if c in df.columns else profile.missing(c)
+                            for c in profile.columns)
+            missing_pct = n_missing / (n * len(profile.columns))
+        else:
+            missing_pct = df.isnull().sum().sum() / (n * len(df.columns))
         if missing_pct > config.THRESHOLDS["max_missing_rate"]:
             issues.append(f"Excessive missing data: {missing_pct:.1%}")
 
@@ -3959,8 +3999,11 @@ class HierarchicalMapper:
         right = r'(?:$|[^a-z0-9])' if not prefix_ok else ''
         return re.search(r'(?:^|[^a-z0-9])' + re.escape(pattern) + right, col_lower) is not None
 
-    def map_column(self, column_name: str, sample_values: pd.Series) -> Dict:
-        """Map a single column using 3-tier hierarchical rules"""
+    def map_column(self, column_name: str, sample_values: pd.Series,
+                   n_unique: Optional[int] = None) -> Dict:
+        """Map a single column using 3-tier hierarchical rules. v3.11.5 (R17):
+        n_unique, when given, is the column's distinct count in the whole
+        file (sample_values may then be its first 50 non-missing values)."""
         # v3.10.2: insert word-boundaries at camelCase/PascalCase
         # transitions before matching, not just at non-alphanumeric
         # separators. Root cause found on the German Credit dataset
@@ -4060,7 +4103,7 @@ class HierarchicalMapper:
         # ordering among tied candidates, not which ones are eligible.
         for pattern_index, pattern in enumerate(self.domain_ontology["outcome_patterns"]):
             if self._pattern_matches(pattern, col_lower, prefix_ok=True):
-                if sample_values.nunique() == 2:  # Binary outcome
+                if (sample_values.nunique() if n_unique is None else n_unique) == 2:  # Binary outcome
                     return {
                         "feature": "__outcome__",
                         "confidence": max(0.80, 0.90 - pattern_index * 0.005),
@@ -4131,11 +4174,20 @@ class HierarchicalMapper:
 
         return 0.5
 
-    def map_dataset(self, df: pd.DataFrame) -> Dict[str, Dict]:
-        """Map all columns in dataset"""
+    def map_dataset(self, data) -> Dict[str, Dict]:
+        """Map all columns in dataset. v3.11.5 (R17): data is the file's
+        profile (_TableProfile: each column's first 50 non-missing values and
+        its distinct count), or a DataFrame as before."""
         mappings = {}
-        for column in df.columns:
-            sample = df[column].dropna()
+        if isinstance(data, _TableProfile):
+            for column in data.columns:
+                n = data.distinct(column)
+                # past R17_DISTINCT_CAP the count is unknown but far above 2
+                mappings[column] = self.map_column(column, data.head(column),
+                                                   n_unique=n if n is not None else R17_DISTINCT_CAP + 1)
+            return mappings
+        for column in data.columns:
+            sample = data[column].dropna()
             mappings[column] = self.map_column(column, sample)
         return mappings
 
@@ -7496,7 +7548,7 @@ class UniversalBiasClean:
             "feature_interactions": {},
             "dataset_info": {
                 "records": len(self.original_df),
-                "columns": len(self.original_df.columns),
+                "columns": len(self._source.columns),
             },
         }
 
@@ -7608,27 +7660,66 @@ class UniversalBiasClean:
             logger.info("PHASE 1: DATASET LOADING")
             logger.info(f"{'='*80}")
 
-            # v3.11.1 (R12): self.original_df is the working frame (Age and
-            # SES may be banded, the target coded 0/1). The delivered file
-            # is built from the user's data itself: the input file read
-            # again at export, or an untouched copy of an in-memory table.
-            # Row labels are positions in the input, so delivered rows can
-            # be taken from it by position.
+            # v3.11.1 (R12), v3.11.5 (R17, D15): self.original_df is the
+            # working table. It holds only the target, every column whose
+            # name matches a protected feature (all of them, so R2 can still
+            # choose), BiasClean's own column names if the file has them and,
+            # for the legacy Preferential Sampling ranker, every numeric column
+            # (decision H3); the reference classifier's predictors join it in
+            # PHASE 5. Age and SES may be banded and the target coded 0/1.
+            # Every other column is known by its profile (self._profile). The
+            # delivered file is the user's data itself, written chunk by chunk
+            # from the input file read again or from the caller's in-memory
+            # table, which is never modified (R12, amended by decision H4).
+            # Row labels are positions in the input.
             self._input_path = None
             self._input_frame = None
             if df is not None:
-                self.original_df = df.copy().reset_index(drop=True)
-                self._input_frame = self.original_df.copy()
+                self._source = _TableSource(frame=df)
+                self._input_frame = df
                 logger.info(f"Loaded DataFrame from memory")
             elif file_path:
-                self.original_df = smart_read_csv(file_path)
+                self._source = _TableSource(file_path=file_path)
                 self._input_path = os.path.abspath(file_path)
                 logger.info(f"Loaded CSV: {file_path}")
             else:
                 raise ValueError("Must provide either file_path or df")
+            source = self._source
+
+            # Pass A: every column's type across the file, and the target.
+            target_values = source.scan(target_column if target_column else None)
+            # The target coded on its own, for the profile's leakage counts
+            # (R11). PHASE 3 codes it again, in place, and stops there with
+            # the same message as before when it cannot be coded.
+            profile_y = None
+            if target_values is not None:
+                try:
+                    profile_y = coerce_binary_target(
+                        target_values.to_frame(), target_values.name)[0].to_numpy(dtype=float)
+                except ValueError:
+                    profile_y = None
+
+            # The columns the analysis uses. A column's feature depends on its
+            # name alone (its values set only the confidence), so the mapping
+            # by name finds every column PHASE 2 will map to a feature.
+            no_values = pd.Series([], dtype=object)
+            candidate_positions = [
+                p for p, column in enumerate(source.columns)
+                if self.mapper.map_column(column, no_values).get("feature")
+                not in ("__outcome__", "__exclude__", None)]
+            keep = set(candidate_positions)
+            keep.update(p for p, column in enumerate(source.columns)
+                        if column == target_column or column in UTILITY_INTERNAL_COLUMNS)
+            if self.rebalance_method == "preferential":
+                keep.update(p for p, dtype in enumerate(source.dtypes)
+                            if pd.api.types.is_numeric_dtype(dtype))
+
+            # Pass B: the profile of every column, and the working table.
+            self._profile, self.original_df = source.profile(sorted(keep), profile_y)
 
             logger.info(f"   Records:  {len(self.original_df):,}")
-            logger.info(f"   Columns:  {len(self.original_df.columns)}")
+            logger.info(f"   Columns:  {source.width} ({len(self.original_df.columns)} held for the analysis; "
+                        f"read in blocks of {source.block:,} rows)")
             logger.info(f"   Memory:   {self.original_df.memory_usage(deep=True).sum() / 1024**2:.2f} MB")
 
             # ================================================================
@@ -7638,7 +7729,14 @@ class UniversalBiasClean:
             logger.info("PHASE 2: HIERARCHICAL FEATURE MAPPING")
             logger.info(f"{'='*80}")
 
-            raw_mappings = self.mapper.map_dataset(self.original_df)
+            raw_mappings = self.mapper.map_dataset(self._profile)
+            mapped = [column for column, mapping in raw_mappings.items()
+                      if mapping.get("feature") not in ("__outcome__", "__exclude__", None)]
+            if mapped != [source.columns[p] for p in candidate_positions]:
+                raise RuntimeError(
+                    f"R17: the mapping with values ({mapped}) differs from the mapping by name "
+                    f"({[source.columns[p] for p in candidate_positions]}); the working table "
+                    f"would miss a mapped column.")
 
             # Count by tier
             tier_counts = {}
@@ -7744,8 +7842,8 @@ class UniversalBiasClean:
                 # requested -- silent wrong-behavior, not a crash, and
                 # arguably worse for exactly that reason. Found via
                 # Workstream G's own audit rather than a hard failure.
-                available_preview = ", ".join(list(self.original_df.columns)[:15])
-                more = "" if len(self.original_df.columns) <= 15 else f", ... and {len(self.original_df.columns) - 15} more"
+                available_preview = ", ".join(list(self._source.columns)[:15])
+                more = "" if len(self._source.columns) <= 15 else f", ... and {len(self._source.columns) - 15} more"
                 raise ValueError(
                     f"Target column '{target_column}' was not found in this "
                     f"dataset. Available columns include: {available_preview}"
@@ -7794,8 +7892,8 @@ class UniversalBiasClean:
                 # target_column is therefore a required argument. Fail
                 # loudly and explain why, rather than silently guessing.
                 # ------------------------------------------------------------
-                available_preview = ", ".join(list(self.original_df.columns)[:15])
-                more = "" if len(self.original_df.columns) <= 15 else f", ... and {len(self.original_df.columns) - 15} more"
+                available_preview = ", ".join(list(self._source.columns)[:15])
+                more = "" if len(self._source.columns) <= 15 else f", ... and {len(self._source.columns) - 15} more"
                 raise ValueError(
                     "A target column must be specified -- BiasClean does not "
                     "auto-detect the outcome/target column.\n"
@@ -7937,7 +8035,8 @@ class UniversalBiasClean:
             # predictors. The pipeline lists the eligible columns; the user
             # chooses. A listed column that is not eligible is refused.
             self.utility_candidates = _utility_candidates(
-                self.original_df, final_target, self.all_protected_columns)
+                self.original_df, final_target, self.all_protected_columns,
+                profile=self._profile)  # v3.11.5 (R17)
             chosen = (utility_predictors(self.utility_candidates)
                       if callable(utility_predictors) else utility_predictors)
             if chosen:
@@ -7948,6 +8047,13 @@ class UniversalBiasClean:
                         for c in refused)
                     raise ValueError(f"Not eligible as predictors of the reference classifier (R11): {reasons}.")
             self.utility_predictors = list(dict.fromkeys(chosen)) if chosen else []
+            # v3.11.5 (R17): pass C -- the chosen predictors join the working
+            # table, which stays in file order.
+            to_load = [c for c in self.utility_predictors if c not in self.original_df.columns]
+            if to_load:
+                loaded = self._source.read_columns([self._source.position(c) for c in to_load])
+                joined = pd.concat([self.original_df, loaded], axis=1)
+                self.original_df = joined[[c for c in self._source.columns if c in joined.columns]]
 
             self.engine._feature_map = feature_map
             self.engine._target_column = final_target
@@ -7979,7 +8085,8 @@ class UniversalBiasClean:
                 audit_results = auditor.audit(
                     self.original_df,
                     final_target,
-                    audit_feature_map
+                    audit_feature_map,
+                    profile=self._profile,  # v3.11.5 (R17)
                 )
 
                 # Store for results
@@ -9137,19 +9244,20 @@ class UniversalBiasClean:
         counterpart to this machine-readable file."""
         os.makedirs("biasclean_results", exist_ok=True)
 
+        export_columns = None
         if self.corrected_df is not None:
             # v3.11.1 (R12): the delivered file is the user's data. Its rows
-            # and columns come from the input itself (read again, exactly),
-            # never from the working frame, whose Age and SES may be banded
-            # and whose target is coded 0/1; only the row positions and the
-            # sample_weight column come from the correction. Under a legacy
-            # resampling method a row position repeats for each copy.
-            source = (smart_read_csv(self._input_path) if self._input_path
-                      else self._input_frame)
-            export_df = source.iloc[self.corrected_df.index.to_numpy()]
-            if WEIGHT_COLUMN in self.corrected_df.columns:
-                export_df = export_df.assign(**{WEIGHT_COLUMN: self.corrected_df[WEIGHT_COLUMN].to_numpy()})
-            export_df.to_csv("biasclean_results/corrected_dataset.csv", index=False)
+            # and columns come from the input itself, never from the working
+            # table, whose Age and SES may be banded and whose target is coded
+            # 0/1; only the row positions and the sample_weight column come
+            # from the correction. Under a legacy resampling method a row
+            # position repeats for each copy. v3.11.5 (R17): pass D writes it
+            # chunk by chunk, each column in the type a whole-file read gives.
+            export_columns = self._source.write(
+                "biasclean_results/corrected_dataset.csv",
+                self.corrected_df.index.to_numpy(),
+                (self.corrected_df[WEIGHT_COLUMN].to_numpy()
+                 if WEIGHT_COLUMN in self.corrected_df.columns else None))
 
         diagnostics = self.results.get("diagnostics", {})
         validation = self.results.get("validation", {})
@@ -9263,11 +9371,11 @@ class UniversalBiasClean:
             "dataset": {
                 "original_records": len(self.original_df),
                 "corrected_records": len(self.corrected_df) if self.corrected_df is not None else len(self.original_df),
-                # Matches the actual column count of corrected_dataset.csv
-                # (i.e. export_df, after dropping the internal
-                # biasclean_target/svm_fair_target bookkeeping columns),
-                # not the raw in-memory working frame.
-                "columns": len(export_df.columns) if self.corrected_df is not None else len(self.original_df.columns),
+                # Matches the actual column count of corrected_dataset.csv:
+                # the input's own columns, plus sample_weight when the
+                # correction weighted the rows (R12, R17), never the
+                # working table.
+                "columns": export_columns if self.corrected_df is not None else len(self._source.columns),
                 "retention_rate": validation.get("data_integrity", {}).get("retention_rate"),
             },
             "bias_scores": {
