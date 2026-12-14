@@ -14,6 +14,15 @@ Usage (from the repo folder, inside the venv):
     python3 validation/run_batch.py --label baseline --only compas
     python3 validation/run_batch.py --list
     python3 validation/run_batch.py --compare RUN_FOLDER_A RUN_FOLDER_B
+    python3 validation/run_batch.py --compare NATIVE_FOLDER DOCKER_FOLDER --tolerance 1e-4
+
+--tolerance applies the native-vs-Docker agreement rule (behaviour
+specification, Pathway step 6): text, whole-number and true/false values
+must be equal; decimals may differ by at most the tolerance (absolute, or
+relative to the value's size above 1); a delivered file must be identical
+except its sample_weight column, whose values may differ by at most the
+tolerance (both batches run with --keep-csv). Without --tolerance every
+value must be equal, as before.
 
 Each dataset/mode pair runs in its own fresh Python process, inside its own
 folder, because the pipeline writes to a fixed 'biasclean_results/' folder
@@ -36,7 +45,7 @@ import time
 import traceback
 from datetime import datetime
 
-RUNNER_VERSION = "1.1.0"  # 1.1.0: R11 predictors and AUC columns
+RUNNER_VERSION = "1.2.0"  # 1.2.0: --tolerance, column-wise file compare; 1.1.0: R11 predictors and AUC columns
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -57,8 +66,13 @@ WORKER_ENV = {
     "NUMEXPR_NUM_THREADS": "1",
 }
 
-PACKAGES = ["pandas", "numpy", "scipy", "scikit-learn", "fairlearn",
+# 1.2.0: fairlearn dropped (the pipeline no longer imports it, R9).
+PACKAGES = ["pandas", "numpy", "scipy", "scikit-learn",
             "matplotlib", "seaborn", "xhtml2pdf", "reportlab"]
+
+# The pipeline's weight column (biasclean_v3_5_1_terminal.WEIGHT_COLUMN),
+# named here so the parent process stays standard-library only.
+WEIGHT_COLUMN = "sample_weight"
 
 # audit_trail.json fields that hold wall-clock times, so they differ on
 # every run by design. --compare ignores exactly these and nothing else.
@@ -394,7 +408,25 @@ def _same(a, b):
     return a == b
 
 
-def _diff(a, b, path, out, limit):
+def _is_number(x):
+    return isinstance(x, (int, float)) and not isinstance(x, bool)
+
+
+def _within(a, b, tol):
+    """Agreement rule 2: |a - b| <= tol * max(1, |a|, |b|). Returns
+    (ok, |a - b|); NaN or infinity on one side only never agrees."""
+    d = abs(float(a) - float(b))
+    if math.isnan(d):
+        return False, d
+    return d <= tol * max(1.0, abs(float(a)), abs(float(b))), d
+
+
+def _note_max(stats, where, d):
+    if stats is not None and d > stats.get("max_diff", 0.0):
+        stats["max_diff"], stats["max_where"] = d, where
+
+
+def _diff(a, b, path, out, limit, tol=0.0, stats=None):
     if len(out) >= limit:
         return
     if isinstance(a, dict) and isinstance(b, dict):
@@ -404,17 +436,74 @@ def _diff(a, b, path, out, limit):
             elif k not in b:
                 out.append("%s.%s: only in A" % (path, k))
             else:
-                _diff(a[k], b[k], "%s.%s" % (path, k), out, limit)
+                _diff(a[k], b[k], "%s.%s" % (path, k), out, limit, tol, stats)
     elif isinstance(a, list) and isinstance(b, list):
         if len(a) != len(b):
             out.append("%s: list length %d vs %d" % (path, len(a), len(b)))
         for i, (x, y) in enumerate(zip(a, b)):
-            _diff(x, y, "%s[%d]" % (path, i), out, limit)
-    elif not _same(a, b):
+            _diff(x, y, "%s[%d]" % (path, i), out, limit, tol, stats)
+    elif _same(a, b):
+        return
+    elif (tol and _is_number(a) and _is_number(b)
+          and (isinstance(a, float) or isinstance(b, float))):
+        ok, d = _within(a, b, tol)
+        if ok:
+            _note_max(stats, path, d)
+        else:
+            out.append("%s: %r vs %r (difference %.3g, beyond tolerance)" % (path, a, b, d))
+    else:
         out.append("%s: %r vs %r" % (path, a, b))
 
 
-def compare(dir_a, dir_b, limit=50):
+def _compare_csv(path_a, path_b, tol, stats, limit=10):
+    """Agreement rule 3, column by column: every field identical except
+    sample_weight, whose values may differ by at most the tolerance."""
+    import csv
+    out = []
+    with open(path_a, "r", encoding="utf-8", newline="") as fa, \
+            open(path_b, "r", encoding="utf-8", newline="") as fb:
+        ra, rb = csv.reader(fa), csv.reader(fb)
+        head_a, head_b = next(ra, None), next(rb, None)
+        if head_a != head_b:
+            return ["corrected_dataset.csv: columns differ: %r vs %r" % (head_a, head_b)]
+        w = head_a.index(WEIGHT_COLUMN) if WEIGHT_COLUMN in (head_a or []) else None
+        n_rows, other, beyond = 0, {}, 0
+        for row_a in ra:
+            row_b = next(rb, None)
+            n_rows += 1
+            if row_b is None:
+                return out + ["corrected_dataset.csv: B has fewer rows than A (%d+)" % n_rows]
+            for j, (x, y) in enumerate(zip(row_a, row_b)):
+                if x == y:
+                    continue
+                if j == w:
+                    try:
+                        ok, d = _within(float(x), float(y), tol)
+                    except ValueError:
+                        ok, d = False, float("nan")
+                    if ok:
+                        _note_max(stats, "corrected_dataset.csv " + WEIGHT_COLUMN, d)
+                    else:
+                        beyond += 1
+                        if beyond <= limit:
+                            out.append("corrected_dataset.csv row %d %s: %s vs %s (beyond tolerance)"
+                                       % (n_rows, WEIGHT_COLUMN, x, y))
+                else:
+                    col = head_a[j]
+                    other[col] = other.get(col, 0) + 1
+                    if other[col] == 1:
+                        out.append("corrected_dataset.csv row %d %s: %r vs %r" % (n_rows, col, x, y))
+        if next(rb, None) is not None:
+            out.append("corrected_dataset.csv: B has more rows than A (%d)" % n_rows)
+    if beyond > limit:
+        out.append("corrected_dataset.csv: %d %s values beyond tolerance in all" % (beyond, WEIGHT_COLUMN))
+    for col, n in sorted(other.items()):
+        if n > 1:
+            out.append("corrected_dataset.csv: %s differs on %d rows in all" % (col, n))
+    return out
+
+
+def compare(dir_a, dir_b, limit=50, tol=0.0):
     dir_a, dir_b = os.path.abspath(dir_a), os.path.abspath(dir_b)
     man = {}
     for label, d in (("A", dir_a), ("B", dir_b)):
@@ -425,7 +514,11 @@ def compare(dir_a, dir_b, limit=50):
             man[label] = json.load(f)
 
     lines = ["BiasClean batch comparison",
-             "A: %s" % dir_a, "B: %s" % dir_b, ""]
+             "A: %s" % dir_a, "B: %s" % dir_b]
+    if tol:
+        lines.append("Tolerance: %g (agreement rule: text, whole numbers and true/false equal; "
+                     "decimals and sample_weight within the tolerance)" % tol)
+    lines.append("")
     for key in ("sha256",):
         pa, pb = man["A"]["pipeline"][key], man["B"]["pipeline"][key]
         lines.append("Pipeline %s: %s" % (key, "same" if pa == pb else "DIFFERENT (%s vs %s)" % (pa, pb)))
@@ -440,19 +533,27 @@ def compare(dir_a, dir_b, limit=50):
 
     runs_a = {r["run"]: r for r in man["A"]["runs"]}
     runs_b = {r["run"]: r for r in man["B"]["runs"]}
-    n_diff_runs = 0
+    n_diff_runs, n_within = 0, 0
     for run in sorted(set(runs_a) | set(runs_b)):
         if run not in runs_a or run not in runs_b:
             lines.append("%-30s only in %s" % (run, "B" if run not in runs_a else "A"))
             n_diff_runs += 1
             continue
-        diffs = []
+        diffs, stats = [], {}
         ra, rb = runs_a[run], runs_b[run]
         if ra.get("status") != "ok" or rb.get("status") != "ok":
             diffs.append("run not ok: A=%s, B=%s (a failed run never counts as identical)"
                          % (ra.get("status"), rb.get("status")))
         if ra.get("corrected_csv_sha256") != rb.get("corrected_csv_sha256"):
-            diffs.append("corrected_dataset.csv: DIFFERENT")
+            ca = os.path.join(dir_a, run, "biasclean_results", "corrected_dataset.csv")
+            cb = os.path.join(dir_b, run, "biasclean_results", "corrected_dataset.csv")
+            if not tol:
+                diffs.append("corrected_dataset.csv: DIFFERENT")
+            elif os.path.exists(ca) and os.path.exists(cb):
+                diffs.extend(_compare_csv(ca, cb, tol, stats))
+            else:
+                diffs.append("corrected_dataset.csv: DIFFERENT (not kept; run both batches "
+                             "with --keep-csv to compare it column by column)")
         ja = os.path.join(dir_a, run, "biasclean_results", "audit_trail.json")
         jb = os.path.join(dir_b, run, "biasclean_results", "audit_trail.json")
         if os.path.exists(ja) and os.path.exists(jb):
@@ -460,19 +561,29 @@ def compare(dir_a, dir_b, limit=50):
                 aa = _strip_volatile(json.load(f))
             with open(jb, "r", encoding="utf-8") as f:
                 bb = _strip_volatile(json.load(f))
-            _diff(aa, bb, "audit_trail", diffs, limit)
+            _diff(aa, bb, "audit_trail", diffs, limit, tol, stats)
         elif os.path.exists(ja) != os.path.exists(jb):
             diffs.append("audit_trail.json present in only one folder")
         if diffs:
             n_diff_runs += 1
             lines.append("%-30s DIFFERENT (%d)" % (run, len(diffs)))
             lines.extend("    " + x for x in diffs)
+        elif stats.get("max_diff"):
+            n_within += 1
+            lines.append("%-30s agrees within tolerance (largest difference %.3g, %s)"
+                         % (run, stats["max_diff"], stats["max_where"]))
         else:
             lines.append("%-30s identical" % run)
 
     lines.append("")
-    lines.append("RESULT: %s" % ("IDENTICAL" if n_diff_runs == 0 else
-                                 "%d run(s) differ" % n_diff_runs))
+    if n_diff_runs:
+        result = "%d run(s) differ" % n_diff_runs
+    elif n_within:
+        result = "AGREE (%d run(s) identical, %d within tolerance %g)" % (
+            len(set(runs_a) | set(runs_b)) - n_within, n_within, tol)
+    else:
+        result = "IDENTICAL"
+    lines.append("RESULT: %s" % result)
     text = "\n".join(lines)
     print(text)
     with open(os.path.join(dir_b, "compare_vs_%s.txt" % os.path.basename(dir_a)), "w",
@@ -498,13 +609,17 @@ def main(argv=None):
     p.add_argument("--timeout", type=int, default=None, help="seconds per run (default: none)")
     p.add_argument("--list", action="store_true", help="list datasets and exit")
     p.add_argument("--compare", nargs=2, metavar=("FOLDER_A", "FOLDER_B"))
+    p.add_argument("--tolerance", type=float, default=0.0,
+                   help="with --compare: the agreement rule's tolerance, e.g. 1e-4 (default: 0, every value equal)")
     p.add_argument("--_worker", help=argparse.SUPPRESS)
     args = p.parse_args(argv)
 
     if args._worker:
         return worker_main(args._worker)
     if args.compare:
-        return compare(*args.compare)
+        if args.tolerance < 0:
+            raise SystemExit("--tolerance must be 0 or more")
+        return compare(*args.compare, tol=args.tolerance)
     if args.list:
         s = load_settings(args.settings)
         for d in s["datasets"]:
