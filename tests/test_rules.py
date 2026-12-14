@@ -37,6 +37,8 @@ Fields that do not exist in the baseline and that these tests define:
   utility.fold_detail[k].iterations_<model>, .solver_message_<model>,
   utility.reason / utility.corrected_status naming the fold and message,
   rebalance_log[k].ranker_solver_message             a fit counts only when converged (R19)
+  (absent) svm_gate, stage_bias_scores.svm, reversal_checks.<F>.after_svm;
+  svm_enforcement = {withdrawn: true, requested, applied: false}   only what ran is reported (R20)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -1272,6 +1274,69 @@ class R19_FitCountsOnlyWhenConverged(unittest.TestCase):
             with self.subTest("feature %s" % entry.get("feature")):
                 self.assertEqual(entry.get("method"), "uniform_random")
                 self.assertIn(LIMIT_MESSAGE, str(entry.get("ranker_solver_message") or "").lower())
+
+
+# ---------------------------------------------------------------------------
+# R20  Only what ran is reported (D18)
+# ---------------------------------------------------------------------------
+
+class R20_OnlyWhatRanIsReported(unittest.TestCase):
+    """R20 (approved 14 Dec 2026, amended before any test, option a): with
+    the SVM stage withdrawn (R9), audit_trail.json has no svm_gate block,
+    no stage named svm in stage_bias_scores and no after_svm entries in
+    reversal_checks; svm_enforcement is exactly {"withdrawn": true,
+    "requested": true or false, "applied": false}; the run log names no
+    SVM stage, apart from R9's withdrawal line when SVM is requested.
+    The data is R9's: a removable group shift, so a correction runs and
+    stage_bias_scores and reversal_checks are filled."""
+
+    def _check(self, run, requested):
+        a = run.audit
+        stages = a.get("stage_bias_scores") or {}
+        checks = a.get("reversal_checks") or {}
+        with self.subTest("a correction ran (stages recorded)"):
+            self.assertIn("rebalanced", stages)
+        with self.subTest("a correction ran (reversal checks recorded)"):
+            self.assertGreater(len(checks), 0)
+        with self.subTest("no svm_gate block"):
+            self.assertFalse("svm_gate" in a, "svm_gate present: %r" % (a.get("svm_gate"),))
+        with self.subTest("no stage named svm"):
+            self.assertFalse("svm" in stages, "stage_bias_scores holds a stage named svm")
+        with self.subTest("no after_svm entries in reversal_checks"):
+            self.assertEqual(sorted(f for f, c in checks.items()
+                                    if isinstance(c, dict) and "after_svm" in c), [])
+        with self.subTest("svm_enforcement records the withdrawal only"):
+            self.assertEqual(a.get("svm_enforcement"),
+                             {"withdrawn": True, "requested": requested, "applied": False})
+
+    def test_R20a_svm_off_reports_no_svm_stage(self):
+        """SVM off, in both modes."""
+        for mode in ("audit_first", "legacy"):
+            with self.subTest(mode=mode):
+                run = run_pipeline(R9_SvmStageWithdrawn._data(), "justice", "is_recid",
+                                   mode=mode, utility_predictors=["x_score"])
+                self._check(run, requested=False)
+
+    def test_R20b_svm_requested_reports_the_request_only(self):
+        """SVM requested: the same, with requested true."""
+        run = run_pipeline(R9_SvmStageWithdrawn._data(), "justice", "is_recid",
+                           enable_svm=True, utility_predictors=["x_score"])
+        self._check(run, requested=True)
+
+    def test_R20c_svm_off_log_names_no_svm_stage(self):
+        """SVM off: no line of the run log mentions SVM."""
+        import glob
+        run = run_pipeline(R9_SvmStageWithdrawn._data(), "justice", "is_recid",
+                           utility_predictors=["x_score"])
+        logs = glob.glob(os.path.join(run.folder, "biasclean_results", "run_*.log"))
+        with self.subTest("one run log written"):
+            self.assertEqual(len(logs), 1)
+        lines = []
+        for path in logs:
+            with open(path, "r", encoding="utf-8") as f:
+                lines = [line.rstrip() for line in f if "svm" in line.lower()]
+        with self.subTest("no line mentions SVM"):
+            self.assertEqual(lines, [])
 
 
 if __name__ == "__main__":
