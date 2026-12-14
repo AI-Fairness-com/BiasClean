@@ -34,6 +34,9 @@ Fields that do not exist in the baseline and that these tests define:
   (pipeline object, memory)                          unused columns never held whole (R17)
   (delivered file, multi-block read)                 types as a whole-file read (R17d)
   (function _wmean)                                  weighted rate exactly rounded (R18)
+  utility.fold_detail[k].iterations_<model>, .solver_message_<model>,
+  utility.reason / utility.corrected_status naming the fold and message,
+  rebalance_log[k].ranker_solver_message             a fit counts only when converged (R19)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -1127,6 +1130,148 @@ class R18_WeightedRateDependsOnlyOnValues(unittest.TestCase):
         self.assertEqual(bc._wmean(sub, "y"), want)
         reordered = sub.iloc[::-1].reset_index(drop=True)
         self.assertEqual(bc._wmean(reordered, "y"), want)
+
+
+# ---------------------------------------------------------------------------
+# R19  A fit counts only when the solver reports convergence (D17)
+# ---------------------------------------------------------------------------
+
+class _CappedLogisticRegression(object):
+    """Test double (approved exception, like R6's stub): replaces the
+    pipeline's LogisticRegression with a subclass that records the
+    iteration limit each fit was built with and, when `cap` is set, fits
+    with that many iterations instead, so L-BFGS-B stops at its iteration
+    limit (status 1) as it did on NC. weighted_only=True caps only fits
+    given row weights (the corrected model). Everything else is the real
+    scikit-learn estimator."""
+
+    def __init__(self, cap=None, weighted_only=False):
+        self.cap, self.weighted_only = cap, weighted_only
+        self.requested = []
+
+    def __enter__(self):
+        self._base = bc.LogisticRegression
+        double = self
+
+        class Capped(self._base):
+            def fit(self, X, y, sample_weight=None):
+                double.requested.append(self.max_iter)
+                if double.cap is not None and (sample_weight is not None or not double.weighted_only):
+                    self.set_params(max_iter=double.cap)
+                return super().fit(X, y, sample_weight=sample_weight)
+
+        Capped.__name__ = "LogisticRegression"
+        bc.LogisticRegression = Capped
+        return self
+
+    def __exit__(self, *exc):
+        bc.LogisticRegression = self._base
+        return False
+
+
+def _r11_data(seed=11, n=4000):
+    """R11's synthetic data: a removable bias plus a legitimate predictor."""
+    rng = np.random.RandomState(seed)
+    race = rng.choice(["A", "B"], n)
+    x = rng.normal(0, 1, n)
+    logit = 1.2 * x + np.where(race == "A", -0.6, 0.6)
+    return pd.DataFrame({
+        "race": race,
+        "sex": rng.choice(["M", "F"], n),
+        "x_score": np.round(x, 3),
+        "is_recid": binary_outcome(rng, 1 / (1 + np.exp(-logit))),
+    })
+
+
+LIMIT_MESSAGE = "iterations reached limit"   # L-BFGS-B's status-1 message, any case
+
+
+class R19_FitCountsOnlyWhenConverged(unittest.TestCase):
+    """R19 (D17): every logistic regression the pipeline fits stops only
+    when L-BFGS-B reports convergence, with an iteration limit of 15,000
+    (scipy's own limit on function evaluations). A fit that stops for any
+    other reason has not converged: the reference classifier's model is not
+    measured, naming the fold and the solver's message, and the legacy
+    ranker is treated as unavailable. On 3.11.6 every fit is capped at
+    1,000 iterations, a capped fit's AUC is reported as measured, and the
+    ranker's warnings are silenced."""
+
+    def test_R19a_unconverged_reference_classifier_is_not_measured(self):
+        """Original model capped at 2 iterations: no AUC, and the reason
+        names fold 1 and the solver's message. Corrected model alone capped:
+        the original AUC is reported, the corrected AUC is not, with the
+        fold and message in corrected_status."""
+        with _CappedLogisticRegression(cap=2):
+            run = run_pipeline(_r11_data(), "justice", "is_recid", utility_predictors=["x_score"])
+        u = run.audit.get("utility") or {}
+        with self.subTest("original model: no AUC"):
+            self.assertIsNone(u.get("auc_original"))
+            self.assertFalse(u.get("measured"))
+        with self.subTest("original model: reason names the fold and the solver's message"):
+            reason = str(u.get("reason") or "")
+            self.assertIn("fold 1", reason)
+            self.assertIn(LIMIT_MESSAGE, reason.lower())
+        with _CappedLogisticRegression(cap=2, weighted_only=True):
+            run = run_pipeline(_r11_data(), "justice", "is_recid", utility_predictors=["x_score"])
+        u = run.audit.get("utility") or {}
+        with self.subTest("corrected model: original AUC still reported"):
+            self.assertIsNotNone(u.get("auc_original"))
+        with self.subTest("corrected model: no corrected AUC"):
+            self.assertIsNone(u.get("auc_corrected"))
+        with self.subTest("corrected model: status names the fold and the solver's message"):
+            status = str(u.get("corrected_status") or "")
+            self.assertTrue(status.startswith("not measured"), status)
+            self.assertIn("fold 1", status)
+            self.assertIn(LIMIT_MESSAGE, status.lower())
+
+    def test_R19b_each_fold_records_iterations_and_message(self):
+        """Unconstrained run: every fold records, for each model, the
+        iterations its fit used (a whole number from 1 to 15,000) and the
+        solver's message, None when it converged."""
+        run = run_pipeline(_r11_data(), "justice", "is_recid", utility_predictors=["x_score"])
+        u = run.audit.get("utility") or {}
+        folds = u.get("fold_detail") or []
+        with self.subTest("five folds"):
+            self.assertEqual(len(folds), 5)
+        for fold in folds:
+            for model in ("original", "corrected"):
+                with self.subTest("fold %s, %s model" % (fold.get("fold"), model)):
+                    it = fold.get("iterations_" + model)
+                    self.assertIsInstance(it, int)
+                    self.assertTrue(1 <= it <= 15000, it)
+                    self.assertIn("solver_message_" + model, fold)
+                    self.assertIsNone(fold.get("solver_message_" + model))
+
+    def test_R19c_every_fit_built_with_limit_of_15000(self):
+        """Both fits of the pipeline, the reference classifier (R11) and the
+        legacy Preferential Sampling ranker, are built with an iteration
+        limit of at least 15,000."""
+        with _CappedLogisticRegression() as utility_fits:
+            run_pipeline(_r11_data(), "justice", "is_recid", utility_predictors=["x_score"])
+        with _CappedLogisticRegression() as ranker_fits:
+            run_pipeline(_r11_data(), "justice", "is_recid", rebalance_method="preferential")
+        with self.subTest("reference classifier fitted"):
+            self.assertGreater(len(utility_fits.requested), 0)
+        with self.subTest("reference classifier: limit at least 15,000"):
+            self.assertGreaterEqual(min(utility_fits.requested or [0]), 15000)
+        with self.subTest("ranker fitted"):
+            self.assertGreater(len(ranker_fits.requested), 0)
+        with self.subTest("ranker: limit at least 15,000"):
+            self.assertGreaterEqual(min(ranker_fits.requested or [0]), 15000)
+
+    def test_R19d_unconverged_ranker_is_reported(self):
+        """Legacy Preferential Sampling with its ranker capped at 2
+        iterations: every rebalanced feature uses uniform-random selection
+        (the ranker is unavailable) and records the solver's message."""
+        with _CappedLogisticRegression(cap=2):
+            run = run_pipeline(_r11_data(), "justice", "is_recid", rebalance_method="preferential")
+        log = run.audit.get("rebalance_log") or []
+        with self.subTest("at least one feature rebalanced"):
+            self.assertGreater(len(log), 0)
+        for entry in log:
+            with self.subTest("feature %s" % entry.get("feature")):
+                self.assertEqual(entry.get("method"), "uniform_random")
+                self.assertIn(LIMIT_MESSAGE, str(entry.get("ranker_solver_message") or "").lower())
 
 
 if __name__ == "__main__":
