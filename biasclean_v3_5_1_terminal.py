@@ -26,10 +26,23 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.0
+Version: 3.11.1
 License: Open Source
 Author: Hamid Tavakoli
 Date: January 2026
+
+Changelog (3.11.0 -> 3.11.1): R12, THE DELIVERED FILE IS THE USER'S
+DATA (D10). corrected_dataset.csv used to carry the pipeline's working
+values: continuous Age and SES columns replaced by their bands, the
+target coded 0.0/1.0 (yes/no labels lost), and decimals changed in
+their last digit by pandas' inexact default float parser. Root cause:
+the user's data and the working data were one frame, and the export
+read from it. The file is now built from the input itself (read again,
+or an untouched copy of an in-memory table), taking only row positions
+and sample_weight from the correction, and every CSV is read exactly
+(float_precision="round_trip"). Tests R12a-c in tests/test_rules.py.
+Batch: only corrected_dataset.csv changes; scores, weights, mappings
+and AUCs are unchanged.
 
 Changelog (3.10.10 -> 3.11.0): BEHAVIOUR SPECIFICATION RELEASE. Each
 change below is a written rule (R1-R11) with a test in
@@ -2022,7 +2035,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.0"
+__version__ = "3.11.1"
 
 # ============================================================================
 
