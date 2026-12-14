@@ -32,6 +32,7 @@ Fields that do not exist in the baseline and that these tests define:
   utility.fold_detail[k].threshold_*                 in a gap, not on a score (R15)
   (no audit trail)                                   run stops on a one-outcome target (R16)
   (pipeline object, memory)                          unused columns never held whole (R17)
+  (delivered file, multi-block read)                 types as a whole-file read (R17d)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -1027,6 +1028,78 @@ class R17_MemoryGrowsWithColumnsUsed(unittest.TestCase):
         self.assertEqual(out[0], source[0] + ",sample_weight")
         bad = sum(1 for a, b in zip(source[1:], out[1:]) if b.rsplit(",", 1)[0] != a)
         self.assertEqual(bad, 0, "%d rows differ from the input" % bad)
+
+
+class R17d_ChunkedReadKeepsWholeFileTypes(unittest.TestCase):
+    """R17d (guard, approved 14 Dec 2026, decision H5): a file read in
+    chunks must give every column the type a whole-file read gives it.
+    pandas' C reader parses a file in internal blocks of B rows, B the
+    largest power of two below 2**20 / (columns in the header), and a
+    column's whole-file type is pandas' common type across those blocks; a
+    mixed text/number column keeps each block's own values. This file has
+    230 columns (B = 4,096) and 12,288 rows, three blocks:
+      alpha_level   whole numbers, one decimal in the last block: every
+                    value is delivered as a decimal (3 -> 3.0);
+      bravo_tag     numeric-looking text ('007'), one plain text value in
+                    block 3: blocks 1-2 are delivered as numbers (7),
+                    block 3 as text ('007');
+      charlie_flag  true/false with one blank in block 2.
+    race carries a correctable gap, so sample_weight is written. The
+    delivered file must equal the whole-file read written out again, plus
+    sample_weight. Passes on 3.11.4 (a whole-file read); after R17 it
+    guards the chunk alignment and the common type."""
+
+    WIDTH = 230
+    BLOCK = 4096
+
+    @classmethod
+    def setUpClass(cls):
+        b = 1
+        while b * 2 < 2 ** 20 // cls.WIDTH:
+            b *= 2
+        assert b == cls.BLOCK, b  # the test's premise: three blocks of 4,096 rows
+        n = 3 * cls.BLOCK
+        rng = np.random.RandomState(1717)
+        race = rng.choice(["White", "Black", "Hispanic"], n, p=[0.5, 0.3, 0.2])
+        rate = np.where(race == "Black", 0.70, np.where(race == "Hispanic", 0.50, 0.30))
+        alpha = rng.randint(0, 10, n).astype(str).astype(object)
+        alpha[n - 1] = "2.5"                                   # last block
+        bravo = np.array(["%03d" % v for v in rng.randint(0, 50, n)], dtype=object)
+        bravo[0] = "007"
+        bravo[2 * cls.BLOCK + 10] = "pending"                  # block 3
+        bravo[2 * cls.BLOCK + 11] = "007"
+        charlie = np.where(rng.rand(n) < 0.5, "True", "False").astype(object)
+        charlie[cls.BLOCK + 5] = ""                            # block 2
+        df = pd.DataFrame({"race": race, "sex": rng.choice(["M", "F"], n),
+                           "is_recid": (rng.rand(n) < rate).astype(int),
+                           "alpha_level": alpha, "bravo_tag": bravo, "charlie_flag": charlie})
+        for k in range(cls.WIDTH - df.shape[1]):
+            df["note_%03d" % k] = rng.choice(["alpha", "bravo", "charlie", "delta"], n)
+        cls.folder = tempfile.mkdtemp(prefix="biasclean_r17d_")
+        cls.path = os.path.join(cls.folder, "blocks.csv")
+        df.to_csv(cls.path, index=False)
+        cls.n = n
+        cls.wide_run = run_pipeline(cls.path, "justice", "is_recid")
+        whole = pd.read_csv(cls.path, float_precision="round_trip")
+        cls.expected = whole.to_csv(index=False).splitlines()
+        with open(os.path.join(cls.wide_run.folder, "biasclean_results", "corrected_dataset.csv"),
+                  "r", encoding="utf-8") as f:
+            cls.delivered = f.read().splitlines()
+
+    def test_R17d_delivered_file_has_whole_file_types(self):
+        self.assertEqual(len(self.delivered), self.n + 1)
+        self.assertEqual(self.delivered[0], self.expected[0] + ",sample_weight")
+        rows = [line.rsplit(",", 1)[0] for line in self.delivered[1:]]
+        # the types the whole-file read gives, checked on three cells
+        header = self.expected[0].split(",")
+        a, b = header.index("alpha_level"), header.index("bravo_tag")
+        first = rows[0].split(",")
+        self.assertTrue(first[a].endswith(".0"), "alpha_level row 1: %r" % first[a])
+        self.assertEqual(first[b], "7")
+        self.assertEqual(rows[2 * self.BLOCK + 11].split(",")[b], "007")
+        bad = [i + 1 for i, (got, want) in enumerate(zip(rows, self.expected[1:])) if got != want]
+        self.assertEqual(bad, [], "%d rows differ from the whole-file read, first: %s"
+                         % (len(bad), bad[:5]))
 
 
 if __name__ == "__main__":
