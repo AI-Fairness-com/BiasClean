@@ -10,4 +10,5 @@
 # aequitas==0.42.0, is withdrawn: Aequitas 1.0.0 required fairgbm, which
 # crashed on Apple Silicon; in 1.1.0 fairgbm is only an optional extra.
 # aif360 0.6.1 installs beside requirements.txt without changing any pin.
+
 aif360==0.6.1
