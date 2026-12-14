@@ -8731,14 +8731,6 @@ class UniversalBiasClean:
             if WEIGHT_COLUMN in self.corrected_df.columns:
                 export_df = export_df.assign(**{WEIGHT_COLUMN: self.corrected_df[WEIGHT_COLUMN].to_numpy()})
             export_df.to_csv("biasclean_results/corrected_dataset.csv", index=False)
-            # sample_weight column come from the correction. Under a legacy
-            # resampling method a row position repeats for each copy.
-            source = (smart_read_csv(self._input_path) if self._input_path
-                      else self._input_frame)
-            export_df = source.iloc[self.corrected_df.index.to_numpy()]
-            if WEIGHT_COLUMN in self.corrected_df.columns:
-                export_df = export_df.assign(**{WEIGHT_COLUMN: self.corrected_df[WEIGHT_COLUMN].to_numpy()})
-            export_df.to_csv("biasclean_results/corrected_dataset.csv", index=False)
 
         diagnostics = self.results.get("diagnostics", {})
         validation = self.results.get("validation", {})
