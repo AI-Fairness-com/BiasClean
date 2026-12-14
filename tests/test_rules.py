@@ -39,6 +39,8 @@ Fields that do not exist in the baseline and that these tests define:
   rebalance_log[k].ranker_solver_message             a fit counts only when converged (R19)
   (absent) svm_gate, stage_bias_scores.svm, reversal_checks.<F>.after_svm;
   svm_enforcement = {withdrawn: true, requested, applied: false}   only what ran is reported (R20)
+  weights.corrected_features (features with a corrected group), weights.held_features
+                                                     "corrected" means a group was corrected (R21)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -1337,6 +1339,52 @@ class R20_OnlyWhatRanIsReported(unittest.TestCase):
                 lines = [line.rstrip() for line in f if "svm" in line.lower()]
         with self.subTest("no line mentions SVM"):
             self.assertEqual(lines, [])
+
+
+# ---------------------------------------------------------------------------
+# R21  "Corrected" means a group was corrected (D19)
+# ---------------------------------------------------------------------------
+
+class R21_CorrectedMeansAGroupWasCorrected(unittest.TestCase):
+    """R21 (approved 14 Dec 2026): weights.corrected_features lists only the
+    features with at least one corrected group; the other features in the
+    joint solve are listed in weights.held_features (their groups kept
+    within R5's limits, none corrected); both keep the solve's order. On
+    R9's data Ethnicity has corrected groups and Gender is in the solve
+    with none."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.result = run_pipeline(R9_SvmStageWithdrawn._data(), "justice", "is_recid",
+                                  utility_predictors=["x_score"])
+        cls.weights = cls.result.audit.get("weights") or {}
+
+    def _corrected_groups(self, feature):
+        return [g.get("group") for g in self.result.feature(feature).get("groups") or []
+                if g.get("corrected")]
+
+    def test_R21a_lists_split_by_corrected_groups(self):
+        with self.subTest("Ethnicity has a corrected group (the data's premise)"):
+            self.assertGreater(len(self._corrected_groups("Ethnicity")), 0)
+        with self.subTest("Gender has none (the data's premise)"):
+            self.assertEqual(self._corrected_groups("Gender"), [])
+        with self.subTest("corrected_features"):
+            self.assertEqual(self.weights.get("corrected_features"), ["Ethnicity"])
+        with self.subTest("held_features"):
+            self.assertEqual(self.weights.get("held_features"), ["Gender"])
+
+    def test_R21b_each_list_matches_the_group_tables(self):
+        corrected = self.weights.get("corrected_features")
+        held = self.weights.get("held_features")
+        with self.subTest("both lists present"):
+            self.assertIsInstance(corrected, list)
+            self.assertIsInstance(held, list)
+        for feature in corrected or []:
+            with self.subTest(corrected=feature):
+                self.assertGreater(len(self._corrected_groups(feature)), 0)
+        for feature in held or []:
+            with self.subTest(held=feature):
+                self.assertEqual(self._corrected_groups(feature), [])
 
 
 if __name__ == "__main__":
