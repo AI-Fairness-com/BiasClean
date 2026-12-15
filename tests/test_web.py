@@ -84,5 +84,75 @@ class R22a_ServerSendsOnlyWhatRan(unittest.TestCase):
                 self.assertNotIn(field, body)
 
 
+class R23_DataDoesNotOutliveItsUse(unittest.TestCase):
+    """R23 (approved 15 Dec 2026): the upload is deleted once read, nothing
+    of a run stays in the shared folder, each result file is deleted once
+    sent, and results never downloaded are deleted after 60 minutes."""
+
+    def setUp(self):
+        self._cwd = os.getcwd()
+        self._tmp = tempfile.TemporaryDirectory()
+        os.chdir(self._tmp.name)
+        sys.path.insert(0, REPO)
+        import biasclean_server
+        self.server = biasclean_server
+        os.makedirs("uploads", exist_ok=True)
+        os.makedirs("biasclean_results", exist_ok=True)
+        self.client = biasclean_server.app.test_client()
+
+    def tearDown(self):
+        os.chdir(self._cwd)
+        self._tmp.cleanup()
+
+    def _post(self, payload, target="outcome", mode="legacy"):
+        r = self.client.post("/analyze", content_type="multipart/form-data",
+                             data={"file": (io.BytesIO(payload), "data.csv"), "domain": "justice",
+                                   "target_column": target, "mode": mode})
+        return r.status_code, r.get_json()
+
+    def test_R23a_upload_deleted_after_success_and_failure(self):
+        cases = {"success": (_csv(), "outcome"),
+                 "binary file": (b"\x00\x01\x02", "outcome"),
+                 "missing target": (_csv(), "no_such_column")}
+        for name, (payload, target) in cases.items():
+            with self.subTest(case=name):
+                self._post(payload, target)
+                self.assertEqual(os.listdir("uploads"), [])
+
+    def test_R23b_shared_folder_holds_nothing_of_the_run(self):
+        self._post(_csv())
+        files = [f for f in os.listdir("biasclean_results")
+                 if os.path.isfile(os.path.join("biasclean_results", f))]
+        self.assertEqual(files, [])
+
+    def test_R23c_each_file_deleted_once_sent(self):
+        status, body = self._post(_csv())
+        self.assertEqual(status, 200, body)
+        run_dir = os.path.join("biasclean_results", body["run_id"])
+        names = list(body["files"].values())
+        for i, name in enumerate(names):
+            r = self.client.get("/download/%s/%s" % (body["run_id"], name))
+            self.assertEqual(r.status_code, 200)
+            r.get_data()
+            r.close()
+            with self.subTest(file=name):
+                self.assertFalse(os.path.exists(os.path.join(run_dir, name)))
+            if i < len(names) - 1:
+                self.assertTrue(os.path.isdir(run_dir))
+        self.assertFalse(os.path.exists(run_dir))
+
+    def test_R23d_results_older_than_60_minutes_deleted(self):
+        old = os.path.join("biasclean_results", "20200101_000000_deadbeef")
+        new = os.path.join("biasclean_results",
+                           self.server.datetime.now().strftime("%Y%m%d_%H%M%S") + "_cafef00d")
+        for folder in (old, new):
+            os.makedirs(folder)
+            with open(os.path.join(folder, "report.pdf"), "w") as f:
+                f.write("x")
+        self.client.get("/")
+        self.assertFalse(os.path.exists(old))
+        self.assertTrue(os.path.exists(new))
+
+
 if __name__ == "__main__":
     unittest.main()
