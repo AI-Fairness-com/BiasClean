@@ -1,0 +1,17 @@
+# BiasClean — web wrapper dependencies (biasclean_server.py, R22).
+# Not needed by the pipeline itself. Install beside requirements.txt:
+#     python3 -m pip install -r requirements-web.txt
+# Exact pins: the set resolved on Python 3.9.6 together with
+# requirements.txt (15 Dec 2026). Jinja2, Werkzeug, itsdangerous, click
+# and MarkupSafe match the versions already in the Mac venv; Flask 0.12.2
+# there could not import with Jinja2 3.1.
+
+flask==3.1.3
+werkzeug==3.1.8
+jinja2==3.1.6
+itsdangerous==2.2.0
+click==8.1.8
+markupsafe==3.0.3
+blinker==1.9.0
+importlib-metadata==8.7.1
+zipp==3.23.1
