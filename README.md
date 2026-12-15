@@ -1,4 +1,4 @@
-# BiasClean Toolkit v3.11.9
+#  🧹  BiasClean Toolkit v3.11.9
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-AI--Fairness--com%2FBiasClean-blue)](https://github.com/AI-Fairness-com/BiasClean)
 ![Python](https://img.shields.io/badge/python-3.9-green)
