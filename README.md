@@ -1,315 +1,215 @@
-# 🧹 BiasClean Toolkit v3.10.10
+# BiasClean Toolkit v3.11.9
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-AI--Fairness--com%2FBiasClean-blue)](https://github.com/AI-Fairness-com/BiasClean)
-![Python](https://img.shields.io/badge/python-3.8%2B-green)
-![Version](https://img.shields.io/badge/Version-3.10.10-blue)
+![Python](https://img.shields.io/badge/python-3.9-green)
+![Version](https://img.shields.io/badge/Version-3.11.9-blue)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-![Domains](https://img.shields.io/badge/Domains-7%20Supported-brightgreen)
 
-**Production-ready audit-first fairness pipeline with traffic light governance for algorithmic decision systems.**
+BiasClean audits a tabular dataset with a two-valued outcome for differences in outcome rates between groups of up to seven protected features, gives a traffic-light recommendation, and, where the audit allows it, adds one weight per row so that the groups' outcome rates move towards the overall rate in the weighted data. Every original row is kept. Each run also measures what the correction costs in predictive accuracy.
 
-Developed to support the **BiasClean™** fairness framework described in  
-**_BiasClean: Audit-First Fairness Pipeline for Algorithmic Governance_ (Tavakoli, 2026).**
+**What BiasClean does not do.** BiasClean equalises groups' outcome rates in the weighted data, not in a classifier's predictions. A model trained on the weighted data can still give groups unequal predicted rates, and can even reverse their order. On the NIJ recidivism data, for example, the true rate falls from 0.720 (age 18–22) to 0.419 (48 or older); after reweighing, a reference classifier predicted the older group's rate as the higher one. Check the predictions of any model you train; do not assume they are fair because the data were corrected.
 
----
-
-## 🎯 Quick Start: Audit-First Fairness Pipeline
-
-**Audit your data with traffic light governance before any mitigation:**
-1. For Non-Technical Users
-from biasclean_v3_production import run_biasclean_interactive
-run_biasclean_interactive()
-
-2. For Data Analysts  
-from biasclean_v3_production import UniversalBiasClean
-pipeline = UniversalBiasClean(domain='justice', mode='audit_first')
-
----
-### Traffic Light Governance System (v3.0):
-
-*Pre-Mitigation Audit Performed Before Any Intervention:* **Safety First**  
-*Governance Decision Based on Data Quality & Baseline Fairness:* **🟢🟡🔴 Recommendations**
-
-#### Traffic Light Meanings:
-- **🟢 GREEN:** Safe to proceed with bias mitigation
-- **🟡 YELLOW:** Review required before proceeding
-- **🔴 RED:** Do not deploy - address data quality issues first
-
-#### Cross-Domain Validation:
-- **Justice:** Re-validated against 6 real datasets (COMPAS, NC & Oklahoma City traffic stops, NIJ Recidivism Challenge, UCI Communities & Crime) — see [BiasClean External Validation in Justice Domain](Validations/BiasClean_External_Validation_Justice_Domain.pdf). (A companion *Phase 1: Consolidation & Regression Testing* report also exists — link to be added once it's uploaded to this repo.)
-- **MIMIC-IV (Healthcare):** All features functional
-- **German Credit (Finance):** No regressions from v2.7
-- **OULAD (Education):** Harm detection working
-- **Resume Callback (Hiring):** All weights validated
-
-<!-- Note: Healthcare/Finance/Education/Hiring bullets above are from the
-     original v3.0 release and have not been independently re-checked with
-     the same real-data rigor as Justice. -->
-
-#### Live Production Tool
-Not yet live for BiasClean; pending Technical Director sign-off (same status as the FDK Toolkit).
+BiasClean is a research and educational tool, not a legal compliance tool (see [DISCLAIMER.md](DISCLAIMER.md)).
 
 ---
 
-**A note on the datasets behind the Justice validation:** the real datasets used (North Carolina traffic stops is ~4.9GB; Oklahoma City traffic stops also exceeds the limit even compressed) are larger than GitHub's 25MB file size limit and are not included in this repository. They are drawn from public sources — the Stanford Open Policing Project (NC/OK City stops), the National Institute of Justice's Recidivism Forecasting Challenge, and the UCI Machine Learning Repository (Communities and Crime) — and the full methodology and results are in the validation report linked above.
+## How a run works
 
+1. **Load.** The CSV is read with exact decimal parsing. The target column must be named; it is never guessed. After coding to 0/1 it must hold both outcomes, each in at least 50 rows, or the run stops.
+2. **Map protected features.** Columns are matched to the seven features (Region, Ethnicity, Age, Gender, DisabilityStatus, SocioeconomicStatus, MigrationStatus) by their names and values only. The outcome is never used to choose or rank them. Domain-specific matches are not accepted automatically; they are listed for you to confirm.
+3. **Audit.** For each feature, groups of 50 rows or more are correctable, groups of 10 to 49 rows are measured but never corrected, and groups under 10 rows are named as too small to measure. Each feature's disparity is measured around the overall outcome rate and corrected for sampling noise (Lum, Zhang and Bower 2022, equation 2), with a bootstrap 95% interval. The domain's weights combine the features into a composite score, which compares results only within one dataset.
+4. **Traffic light.** See the next section.
+5. **Correct.** A correction runs only when at least one feature shows significant bias and the composite score is above 0.05. All features are corrected in one step: one weight per row, as close to 1 as possible, such that every group keeps its size, each correctable group beyond its feature's threshold moves towards the overall rate without passing it, and no other group moves further away by more than 0.5 percentage points. If no such weights exist, the blocking feature is reported and left uncorrected.
+6. **Measure the accuracy cost.** A fixed reference classifier (logistic regression) is trained on five stratified folds, once without and once with the weights (solved again on each training fold), and both are scored on the same held-out original rows. You choose its predictors from a list of eligible columns; protected columns are never predictors. The report gives each model's AUC with a DeLong 95% interval, the difference with its own interval, and each group's true- and false-positive rates with Wilson intervals. A fit counts only when its solver reports convergence.
+7. **Report.** Every group that was not corrected is listed with its reason.
 
-## 📚 Documentation
+## Modes
 
-| Document | Description |
-|----------|-------------|
-| [BiasClean_Methodology.md](BiasClean_Methodology.md) | Safety design (thermostats/fuses), evidence-based weighting framework, and citations |
-| [DISCLAIMER.md](DISCLAIMER.md) | Legal and ethical disclaimer – BiasClean is not a legal compliance tool |
-| [BiasClean_Methodology.md § Thresholds](BiasClean_Methodology.md) | GREEN/YELLOW/RED threshold rationale with exact values |
-| [BiasClean_Methodology.md § Weighting](BiasClean_Methodology.md) | Domain-specific weighting framework (SIW-ESW-PLW) with 7 domain tables |
-| [README.md § Four Questions Before Remediation](#four-questions-before-remediation) | Ethical boundaries, risks, and four questions before remediation |
-| [examples/compas_biasclean_demo.ipynb](examples/compas_biasclean_demo.ipynb) | Complete COMPAS workflow with all 4 execution modes |
-| [examples/basic_usage.ipynb](examples/basic_usage.ipynb) | Basic usage example |
-| [examples/custom_dataset.ipynb](examples/custom_dataset.ipynb) | Custom dataset example |
-| [examples/multi_domain_test.ipynb](examples/multi_domain_test.ipynb) | Multi-domain testing |
+| Mode | Traffic-light gate | Correction | Use |
+|---|---|---|---|
+| `audit_first` (default) | Yes | Yes, when the gate and step 5 allow it | Reference mode for validation |
+| `audit_only` | Yes | No | Diagnosis only |
+| `legacy` | No | Yes, when step 5 allows it | Reproducing earlier results |
 
+The default correction is the joint weighting above (`rebalance_method="entropy_balancing"`). The earlier one-feature-at-a-time resampling methods, `"reweighing"` and `"preferential"`, remain available as options so that results from v3.10.10 and earlier can be reproduced.
 
-**Source for all documentation:** Tavakoli, H. (2026). *BiasClean: Audit-First Fairness Pipeline for Algorithmic Governance*. Chapters 8, 33, 34, 36, 37.
+The SVM fairness-enforcement stage was withdrawn in v3.11.0. `enable_svm=True` is still accepted but gives the same run as SVM off, and `audit_trail.json` records `svm_enforcement.withdrawn: true`. Earlier SVM results can be reproduced from commit `8c92444`.
 
----
+## Traffic light
 
-### 🔍 What's New in v3.0: Audit-First Architecture
+| Light | When | Effect in `audit_first` |
+|---|---|---|
+| RED | A data-quality issue blocks the audit (for example fewer than 500 rows), or the composite score is above 0.30 | No correction |
+| YELLOW | Composite score above 0.15, or a group is small or disadvantaged (rate below 0.8 of the overall rate), or every feature shows near-zero disparity (a sign of a wrong target column) | Correction may run; review required |
+| GREEN | None of the above | Correction may run |
 
-#### ✅ Traffic Light Governance
-- **Pre-mitigation safety checks** before any intervention
-- **Clear deployment recommendations** (🟢🟡🔴) for decision-makers
-- **Vulnerable subgroup detection** identifies at-risk groups early
-- **Conditional mitigation** only proceeds if audit approves
+These limits are fixed policy choices, not values fitted to data.
 
-#### ✅ Multi-Domain Production Support
-- **7 supported domains** with UK regulatory-aligned weights
-- **Domain-specific configurations** for justice, health, finance, hiring, education, business, governance
-- **Jurisdiction-ready weights** based on Equality Act 2010 framework
-- **Empirically validated thresholds** from v2.7 research
+## Outputs
 
-#### ✅ User-Centric Design
-- **Interactive no-code interface** for non-technical users
-- **Three operating modes**: audit_first (recommended), audit_only, legacy (v2.7)
-- **Quick audit mode** for instant fairness diagnosis
-- **Professional reports** with executive summaries
+A run writes to `biasclean_results/`:
 
-#### ✅ Production Readiness
-- **Single-file distribution** (~529KB, 10,044 lines, 15 classes, 119 functions)
-- **No test code, no Colab dependencies** - 100% production code
-- **Standard libraries only** (pandas, numpy, scikit-learn, matplotlib, seaborn)
-- **Cross-platform compatibility** (Windows, Mac, Linux, Python 3.8+)
+| File | Contents |
+|---|---|
+| `corrected_dataset.csv` | Your own columns, in your order, with your values and types, plus `sample_weight` as the last column when a correction was made |
+| `audit_trail.json` | Every result in machine-readable form: mappings, groups and their classes, disparities and intervals, weights, the accuracy block, the traffic light |
+| `report.pdf` | A plain-language summary followed by technical detail |
+| `run_<timestamp>.log` | The run's full log |
 
-#### ✅ Enhanced Safety & Governance
-- **Harm prevention** blocks mitigation if critical issues detected
-- **Transparent decision rationale** for all traffic light assignments
-- **Complete audit trails** documenting all findings and actions
-- **Human-in-the-loop design** requires expert review for YELLOW scenarios
+To use the correction, pass `sample_weight` to your model's training (for example `fit(X, y, sample_weight=w)` in scikit-learn).
 
----
+## Installation
 
-## 🏗️ The Four Execution Modes
+Tested on Python 3.9.6 with the exact versions pinned in `requirements.txt`.
 
-| Mode | Governance Gate | Mitigation | SVM Enforcement | Primary Output |
-|------|----------------|------------|-----------------|----------------|
-| **Audit-Only** | ✅ Yes | ❌ No | ❌ No | Audit log only |
-| **Audit-First** | ✅ Yes | ✅ Yes (conditional) | ❌ No | Corrected dataset + report |
-| **Legacy (No SVM)** | ❌ No | ✅ Yes | ❌ No | Corrected dataset + report |
-| **Legacy (+ SVM)** | ❌ No | ✅ Yes | ✅ Yes | Corrected dataset + model outputs |
-
-**Source:** Chapter 33.3, Table 33.1
-
----
-
-## 🌍 Overview
-
-**BiasClean v3.10.10** is a production-ready audit-first fairness pipeline with traffic light governance, designed to prevent harm by auditing datasets before any bias mitigation is applied. It provides a transparent, defensible, multi-domain weighting framework aligned with **UK structural inequality patterns** and regulatory expectations, enabling safe fairness assessment and conditional mitigation.
-
-The toolkit implements an **audit-first architecture** with clear traffic light recommendations (🟢🟡🔴), preventing deployment of bias mitigation on unsuitable datasets and ensuring human oversight for borderline cases.
-
----
-
-## 🏗️ System Architecture
-
-BiasClean follows a structured, evidence-weighted pipeline for surgical bias mitigation with integrated SVM optimization:
-
-<img width="1112" height="405" alt="BiasClean v2.5 Architecture" src="https://github.com/user-attachments/assets/e00f7153-c937-4cf3-904e-fddc48452ded" />
-
-## 🔍 Why BiasClean Is Different
-
-BiasClean is specifically engineered for the UK context, moving beyond generic fairness tools.
-
-| Feature | BiasClean Approach | Generic Fairness Tools |
-|:--|:--|:--|
-| **Regulatory Alignment** | Designed around UK Equality Act, MoJ, NHS, FCA guidelines | Often US-centric or generic |
-| **Methodology** | Transparent SIW-ESW-PLW evidence-weighted framework with SVM integration | Often in-processing "black boxes" |
-| **Domain Specificity** | 7 UK domains with custom evidence matrices | One-size-fits-all |
-| **Leakage Prevention** | Strict feature governance and exclusion rules | Often overlook temporal/proxy leakage |
-| **Output** | Bias-mitigated dataset & full audit trail | Model metrics only |
-| **Transparency** | Every weight and decision is explainable | Opaque adjustments |
-
-### ✅ 7 Domains Supported with UK Regulatory Weights
-
-| Domain | Primary Weights | Key Use Cases | Regulatory Alignment |
-|--------|----------------|---------------|----------------------|
-| **Justice** | Ethnicity (0.25), SES (0.20) | Recidivism, bail, sentencing | Ministry of Justice, HM Inspectorate |
-| **Healthcare** | Ethnicity (0.25), Disability (0.15) | Diagnosis, triage, treatment | NHS Digital, Public Health England |
-| **Finance** | SES (0.30), Ethnicity (0.20) | Credit, loans, insurance | Financial Conduct Authority, Bank of England |
-| **Hiring** | Gender (0.20), Ethnicity (0.25) | Recruitment, promotions, offers | Equality & Human Rights Commission |
-| **Education** | SES (0.25), Disability (0.15) | Admissions, grading, outcomes | Department for Education |
-| **Business** | Ethnicity (0.25), Gender (0.20) | Funding, contracts, procurement | BEIS, Social Mobility Commission |
-| **Governance** | Gender (0.20), Ethnicity (0.25) | Elections, appointments, representation | ONS, Electoral Commission |
-
-*Weights reflect UK regulatory priorities under Equality Act 2010 and can be adapted for other jurisdictions.*
-
-## 🏥 Real-World Use Cases
-
-### Healthcare: Diagnostic AI Access
-**Context**: AI system for prioritizing specialist referrals  
-**Sensitive Attributes**: Ethnicity, SocioeconomicStatus, Region  
-**Fairness Risk**: Lower referral rates for minority ethnic groups and deprived regions, potentially exacerbating health inequalities  
-**BiasClean Solution**: Applies health domain weights (Ethnicity: 0.25, SES: 0.20) to rebalance dataset, ensuring equitable representation before model training.
-
-### Justice: Risk Assessment Training Data
-**Context**: Algorithm predicting recidivism risk using historical data  
-**Sensitive Attributes**: Ethnicity, Age, Region  
-**Fairness Risk**: Over-representation of young minority defendants creating biased training data  
-**BiasClean Solution**: Uses justice domain weights (Ethnicity: 0.25, Age: 0.15, Region: 0.15) to surgically rebalance dataset composition.
-
-### Hiring: Resume Screening Fairness (v3.0 Validated)
-**Context**: Training data for automated CV screening system (4,870 OpenIntro resume records) 
-**Sensitive Attributes**: Gender, Ethnicity, Age  
-**Fairness Risk**: Under-representation of minority ethnic and female applicants in technical roles  
-**BiasClean v3.0 Solution**: Audit-first approach checks data quality first, then applies hiring domain weights (Ethnicity: 0.25, Gender: 0.20) with traffic light governance ensuring safe deployment.
-
----
-
-## ⚙️ Package Structure
-
-BiasClean is distributed as a single-file pipeline plus a lightweight web service wrapper:
-
-```
-BiasClean/
-│
-├── biasclean_v3_5_1_terminal.py    # MAIN PIPELINE (v3.10.10 internally — see docs/CHANGELOG.md)
-│   ├── UniversalBiasClean (core orchestration class)
-│   ├── run_biasclean_interactive() / run_interactive_pipeline() (no-code entry points)
-│   └── quick_audit() (diagnostics without mitigation)
-│
-├── biasclean_server.py             # Web service wrapper (see Procfile / render.yaml)
-├── biasclean_app.py                # Flask application
-├── docs/CHANGELOG.md               # Full version history
-├── DISCLAIMER.md                   # Legal and ethical disclaimer
-└── Validations/                    # Real-dataset validation reports (Justice domain)
-
-*Output Directory (created after running):*
-
-biasclean_results/
-├── corrected_dataset.csv           # Bias-mitigated data
-├── audit_trail.json                # Full machine-readable results
-└── report.pdf                      # Plain-language summary + technical detail
+```bash
+git clone https://github.com/AI-Fairness-com/BiasClean.git
+cd BiasClean
+python3 -m venv venv
+source venv/bin/activate
+python3 -m pip install -r requirements.txt
 ```
 
-### 🚀 Installation & Usage
+`requirements-dev.txt` adds aif360 0.6.1, used only by the Phase 3 benchmark.
 
-**Requirements**
+## Usage
 
-Python 3.8+
+**Interactive (no code).** Run the pipeline file and answer its prompts (file, domain, target, confirmations, predictors):
 
-pip (Python package manager)
+```bash
+python3 biasclean_v3_5_1_terminal.py
+```
 
-Install Dependencies
-pip install pandas numpy scipy scikit-learn matplotlib seaborn fairlearn reportlab
+**Python.**
 
-Download BiasClean
-Download `biasclean_v3_5_1_terminal.py` from this repository
-
-Interactive Interface (Recommended for non-coders)
-from biasclean_v3_5_1_terminal import run_biasclean_interactive
-run_biasclean_interactive()
-
-Programmatic Usage
+```python
 from biasclean_v3_5_1_terminal import UniversalBiasClean
-import pandas as pd
 
-df = pd.read_csv('your_data.csv')
-
-pipeline = UniversalBiasClean(
-    domain='justice',
-    mode='audit_first',
-    enable_svm=False
-)
-
+pipeline = UniversalBiasClean(domain="justice", mode="audit_first")
 results = pipeline.process_dataset(
-    df=df,
-    target_column='outcome',
-    auto_approve_threshold=0.80
+    file_path="your_data.csv",
+    target_column="outcome",
+    confirmed_mappings=["postcode_area"],      # domain-specific matches you confirm as protected
+    utility_predictors=["prior_count", "charge_degree"],  # reference-classifier predictors
 )
+```
 
-print(f"Traffic Light: {results['audit']['recommendation']['traffic_light']}")
+Column names above are examples. Without `utility_predictors`, the accuracy cost is not measured and `audit_trail.json` says why.
 
-Quick Audit (No Mitigation)
+**Quick audit (no correction).**
+
+```python
 from biasclean_v3_5_1_terminal import quick_audit
-results = quick_audit('my_data.csv', domain='justice', target='outcome')
+results = quick_audit("your_data.csv", domain="justice", target="outcome")
+```
 
-### 🧪 Testing & Validation
-The toolkit includes comprehensive validation:
+**Docker.** The image runs the interactive pipeline. Mount your data and the output folder:
 
-Statistical Diagnosis: Chi-square tests for distribution uniformity
+```bash
+docker build -t biasclean:3.11.9 .
+docker run -it --rm \
+  -v "/path/to/your/data:/app/data" \
+  -v "/path/to/output/biasclean_results:/app/biasclean_results" \
+  biasclean:3.11.9
+```
 
-Fairness Metrics: 158 FDK metrics across seven domains, spanning group fairness, error parity, robustness, and causal dimensions
+The web interface (`biasclean_server.py`, `templates/`) is not deployed; all validation runs locally.
 
-Production Readiness: Dual validation with bias scores and distribution alignment
+## Domains and weights
 
+The weights come from the BiasClean v2.0 Methodology Appendix (UK edition, internal). They reflect UK evidence and the Equality Act 2010; they affect only the composite score, not the correction or any safeguard. See [BiasClean_Methodology.md](BiasClean_Methodology.md).
 
-#### Run production test suite
-python -m pytest tests/
-### ⚖️ Legal & Ethical Disclaimer
+| Domain | Ethnicity | SES | Region | Age | Migration | Disability | Gender |
+|---|---|---|---|---|---|---|---|
+| Justice | 0.25 | 0.20 | 0.15 | 0.15 | 0.10 | 0.10 | 0.05 |
+| Health | 0.25 | 0.20 | 0.10 | 0.10 | 0.05 | 0.15 | 0.15 |
+| Finance | 0.20 | 0.30 | 0.20 | 0.10 | 0.05 | 0.05 | 0.10 |
+| Hiring | 0.25 | 0.15 | 0.10 | 0.10 | 0.05 | 0.15 | 0.20 |
+| Education | 0.20 | 0.25 | 0.15 | 0.10 | 0.05 | 0.15 | 0.10 |
+| Business | 0.25 | 0.15 | 0.15 | 0.10 | 0.05 | 0.10 | 0.20 |
+| Governance | 0.25 | 0.15 | 0.15 | 0.05 | 0.10 | 0.10 | 0.20 |
 
-**BiasClean™ is a technical bias detection and mitigation toolkit. It is NOT a legal compliance tool.**
+## Validation status (v3.11.9)
 
-- Does not determine legal compliance with Equality Act 2010, GDPR, EU AI Act, or any other regulation
-- Does not adjudicate discrimination claims
-- Does not replace human judgment or organizational governance
-- Traffic light indicators represent statistical thresholds, not legal verdicts
+Twelve real datasets, run with the batch runner in `audit_first` mode on macOS (Python 3.9.6) and in Docker. The two platforms give the same mappings, groups and decisions, and agree within 1e-4 on every number apart from eight effective-sample-size values on ACS (up to 4.1e-4) and the solvers' iteration counts. Scores are composite disparity before and after correction; AUC is the reference classifier's, original to corrected, with the 95% interval of the difference.
 
-**Before remediation, ask four questions (Source: Chapter 37.2):**
-1. Is the disparity real and meaningful?
-2. Does the disparity reflect a legitimate pattern or bias?
-3. Can you explain the change to affected communities?
+| Dataset | Domain | Rows | Light | Score before → after | AUC original → corrected (difference interval) |
+|---|---|---|---|---|---|
+| COMPAS | Justice | 7,214 | YELLOW | 0.0797 → 0.0349 | 0.7048 → 0.7047 (−0.0023 to 0.0021) |
+| NIJ Recidivism | Justice | 25,835 | YELLOW | 0.0550 → 0.0246 | 0.7015 → 0.6910 (−0.0128 to −0.0083) |
+| Communities and Crime | Justice | 1,994 | RED | 0.3161, not corrected | 0.9154, original only |
+| HMDA (WA) | Finance | 180,056 | GREEN | 0.0244, not corrected | not measured (no eligible predictors) |
+| German Credit | Finance | 1,000 | GREEN | 0.0463, not corrected | 0.7845, original only |
+| OpenIntro résumés | Hiring | 4,870 | GREEN | 0.0483, not corrected | 0.6483, original only |
+| Diabetes 130-US | Health | 99,492 | GREEN | 0.0137, not corrected | not measured (no eligible predictors) |
+| Heart Disease | Health | 303 | RED | 0.0798, not corrected | 0.8966, original only |
+| Bar Pass | Education | 22,407 | GREEN | 0.0226, not corrected | 0.8764, original only |
+| OULAD studentInfo | Education | 32,593 | YELLOW | 0.0895 → 0.0133 | 0.6501 → 0.6498 (−0.0007 to 0.0002) |
+| Bank Marketing | Business | 45,211 | YELLOW | 0.0166, not corrected | 0.7655, original only |
+| ACS Public Coverage (WA) | Governance | 24,312 | YELLOW | 0.2766 → 0.0710 | 0.6638 → 0.6594 (−0.0070 to −0.0018) |
+
+North Carolina traffic stops (Stanford Open Policing Project; 20,286,645 rows used, not in this repository): YELLOW, score 0.0499, not corrected; reference-classifier AUC 0.8154 (95% interval 0.8152 to 0.8156). Oklahoma City is used only as a memory test: its outcome is recorded on 218,604 of 945,107 rows, so no bias or accuracy result is reported for it.
+
+**Comparison with AIF360 (Phase 3 benchmark, protocol fixed before the run).** On the four datasets BiasClean corrects in `audit_first` (COMPAS, NIJ, studentInfo, ACS), the same reference classifier was trained with BiasClean's weights and with AIF360's Reweighing, and Aequitas 1.1.0 judged the held-out predictions. BiasClean gave the fairer predicted rates only on COMPAS; on ACS its predictions were less fair than training without weights. The Wilcoxon test over the four datasets gave W = 2, p = 0.375 (with four datasets the smallest attainable p is 0.125). This is why the statement at the top of this page matters.
+
+**Earlier reports.** The reports in `Validations/` and `docs/` (Phases 1 to 5) were produced with v3.10.10 or earlier, in Legacy mode, with row resampling and the SVM stage. They do not describe v3.11 behaviour. The Phase 3 report's Oklahoma City findings (section 4.4 and its summary counts) are withdrawn, because the outcome is not recorded on 77% of that dataset's rows.
+
+## Tests and reproducing the validation
+
+```bash
+python3 -m unittest tests.test_rules -v      # 44 rule tests
+python3 validation/run_batch.py --label mybatch --keep-csv
+python3 validation/run_batch.py --compare FOLDER_A FOLDER_B --tolerance 1e-4
+```
+
+Each test checks one written rule of the behaviour specification and was shown to fail on the version before its fix. The batch runner reads `validation/datasets.json` (fixed target, domain, modes and predictors per dataset) and writes each run's outputs and a `summary.csv` to a dated folder. Its comparison lists at most 50 differences per run and uses an absolute tolerance. `validation/datasets_large.json` holds the settings for North Carolina and Oklahoma City, whose files are too large for this repository. `validation/phase3_benchmark.py` reproduces the AIF360 comparison.
+
+## Known limitations
+
+- The weights are UK-specific; most validation datasets are from the US.
+- The traffic-light limits (0.15, 0.30) and the correction threshold (0.05) are fixed policy choices. In `audit_first`, the 0.30 limit blocks correction of Communities and Crime.
+- Communities and Crime has an effective sample size of 888 of 1,994 rows after weighting in Legacy mode, which also gives the largest accuracy cost.
+- The worst-group deviation is not yet corrected for sampling noise.
+- The generic keyword "condition" maps NIJ's `Condition_MH_SA` as DisabilityStatus.
+- The predictor-eligibility check misses identifier names that start with `id_`, and its leakage warning cannot detect a continuous source of the outcome. You make the final choice of predictors.
+- The accuracy interval covers the five fitted models, not the method in general, and may be too narrow on datasets under 5,000 rows.
+- Features share one slot each: for example, several disability columns, or race and Hispanic origin, map to one feature.
+
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [BiasClean_Methodology.md](BiasClean_Methodology.md) | Method, safeguards, weighting framework and references |
+| [docs/CHANGELOG.md](docs/CHANGELOG.md) | Version history |
+| [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md) | Docker set-up |
+| [DISCLAIMER.md](DISCLAIMER.md) | Legal and ethical disclaimer |
+| `docs/USER_GUIDE_*.md`, `docs/LIMITATIONS_*.md` | Per-domain guides and limitations |
+
+## Before you use a correction
+
+BiasClean does not decide whether a disparity is unfair. Before acting on a result, ask:
+
+1. Is the disparity real and meaningful, given its interval?
+2. Does it reflect a legitimate pattern or bias?
+3. Can you explain the change to the people affected?
 4. Have you documented your reasoning?
 
-Full disclaimer available in [DISCLAIMER.md](DISCLAIMER.md).
+## Licence
 
-#### 📄 License
-Software (BiasClean Toolkit code): Apache License 2.0
-See LICENSE and NOTICE in the repository root.
+Software: Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-Book and explanatory text: CC BY-NC-SA 4.0
-The book BiasClean: Evidence-Weighted Pre-Processing for UK Fairness Audits remains under a Creative Commons licence suitable for educational and non-commercial use.
+## Citation
 
-<!-- TODO(Hamid): the citation block below still says v3.0/v3.0.0. Left as-is
-     rather than guessing whether a formal citation should track every patch
-     release or stay pinned to the v3.x line — worth a deliberate decision,
-     since anyone already citing v3.0.0 shouldn't have that reference silently
-     invalidated by an unannounced bump. -->
+Tavakoli, H. (2026). BiasClean Toolkit (v3.11.9). AI Fairness CIO. https://github.com/AI-Fairness-com/BiasClean
 
-#### 📚 Citation & Credits
-If you use or reference BiasClean v3.0 in your research or production, please cite:
-
-Tavakoli, H. (2026). BiasClean: Audit-First Fairness Pipeline for Algorithmic Governance (v3.10.10).
-
-Related Publication:
-Tavakoli, H. (2026). BiasClean: An Audit-First, No-Code Methodology for Fairness Monitoring and Governance-Aware Bias Mitigation. IEEE Transactions on Artificial Intelligence and Society.
-
-Repository: AI-Fairness-com/BiasClean
-Correspondence: h.tavakoli@ai-fairness.com
-
-#### BibTeX Citation
+```bibtex
 @software{BiasClean2026,
   author  = {Hamid Tavakoli},
-  title   = {BiasClean Toolkit: Production-Ready Audit-First Fairness Pipeline with Traffic Light Governance},
+  title   = {BiasClean Toolkit},
   year    = {2026},
   url     = {https://github.com/AI-Fairness-com/BiasClean},
-  version = {v3.10.10},
-  note    = {Audit-first architecture with traffic light governance for 7 UK domains}
+  version = {3.11.9}
 }
+```
+
+Correspondence: h.tavakoli@ai-fairness.com
