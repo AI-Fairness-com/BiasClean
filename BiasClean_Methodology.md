@@ -85,7 +85,7 @@ Each of the seven fairness features below was scored against all three criteria 
 
 The evidence base behind these weights — ONS Census and labour market statistics, Ministry of Justice race and criminal justice system reports, NHS/MHRA/Public Health England disparity data, FCA and Bank of England lending fairness studies, Department for Education and Sutton Trust analyses, BEIS and British Business Bank inequality reports, Electoral Commission civic engagement data, and EHRC statutory guidance — reflects **United Kingdom** structural inequality patterns, and the Policy & Legal Relevance criterion is scored against the **Equality Act 2010** specifically.
 
-This matters concretely: nine of the 12 batch datasets used to validate v3.11 are from the United States (one, OULAD studentInfo, is from the UK; German Credit and Bank Marketing are from Germany and Portugal), and so is North Carolina.
+This matters concretely: nine of the 12 batch datasets used to validate v3.11 are from the United States (one, OULAD studentInfo, is from the UK; German Credit and Bank Marketing are from Germany and Portugal), and so is North Carolina. Applying UK-derived weights to them means the *relative prioritization* across features — Ethnicity weighted more than four times as heavily as Gender for Justice, for instance — reflects UK evidence, not necessarily the evidence base or legal framework of the jurisdiction the data was actually drawn from.
 
 **What this does and does not affect:** every safeguard described above — the caps, the floors, the gates, the leakage detection — operates on the *statistical relationship* between a protected feature and an outcome, independent of that feature's assigned weight. None of them are weakened by using UK-derived weights on non-UK data. What *is* affected is the **composite bias score** and any claim about which feature matters most in a given domain — those should be read as a considered UK default, not an evidence-matched assessment for every jurisdiction. Organizations deploying BiasClean outside the UK should treat the weighting as a reasonable, transparent starting point, and are encouraged to commission an equivalent evidence review for their own jurisdiction rather than assume the UK ordering transfers directly.
 
@@ -186,4 +186,10 @@ Evidence base of the domain weights, as listed in the Methodology Appendix (gove
 - Financial Conduct Authority and Bank of England — lending fairness studies. https://www.fca.org.uk
 - Department for Education, Sutton Trust, and Education Policy Institute analyses. https://www.gov.uk/government/organisations/department-for-education
 - Department for Business, Energy & Industrial Strategy (BEIS) and British Business Bank — business and investment inequality reports.
-- Electoral Commission and
+- Electoral Commission and House of Commons Library — civic engagement data. https://www.electoralcommission.org.uk
+- Equality and Human Rights Commission (EHRC) — statutory guidance and systemic inequality reviews. https://www.equalityhumanrights.com
+- *BiasClean v2.0 — Evidence Base & Methodology Appendix (UK Edition)* (Tavakoli, internal, 2026) — primary source for the weighting framework.
+
+Related work by the author:
+
+- Tavakoli, H. (2026). *The AI Fairness Diagnostic Kit: From Principle to Practice in No-Code AI Fairness Auditing.* Apress/Springer Nature. https://doi.org/10.1007/979-8-8688-2885-0
