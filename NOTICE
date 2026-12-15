@@ -12,7 +12,6 @@ This product includes software from the following open-source projects:
 - pandas - BSD License
 - Matplotlib - BSD-compatible License
 - seaborn - BSD License
-- statsmodels - BSD License
-- imbalanced-learn - MIT License
-- neuroCombat - Apache 2.0 License
-- joblib - BSD License
+- xhtml2pdf - Apache 2.0 License
+- ReportLab - BSD License
+- Flask - BSD License (web wrapper only)
