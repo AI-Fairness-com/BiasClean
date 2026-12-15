@@ -26,10 +26,22 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.8
+Version: 3.11.9
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.8: 14 December 2026
+Date: January 2026 (first release); version 3.11.9: 15 December 2026
+
+Changelog (3.11.8 -> 3.11.9): R21, "CORRECTED" MEANS A GROUP WAS
+CORRECTED (D19). weights.corrected_features listed every feature in
+the joint solve (R4), also a feature none of whose groups was corrected
+and whose groups were only held within R5's limits: Gender in ACS and
+COMPAS, Ethnicity and DisabilityStatus in NIJ, Gender in studentInfo.
+A reader took them as corrected. R21: weights.corrected_features lists
+only the features with at least one corrected group; the other
+features in the solve are listed in weights.held_features; both keep
+the solve's order. The R11 utility block re-solves its fold weights for
+the same features and groups as before, read from both lists. Tests
+R21a-b. Batch: only these two fields and the version change.
 
 Changelog (3.11.7 -> 3.11.8): R20, ONLY WHAT RAN IS REPORTED (D18). The
 SVM stage was withdrawn in 3.11.0 (R9), yet every run still recorded a
@@ -2144,7 +2156,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.8"
+__version__ = "3.11.9"
 
 # ============================================================================
 
@@ -5016,7 +5028,10 @@ class BiasCleanEngine:
             "effective_n": float(w.sum() ** 2 / (w ** 2).sum()),
             "tolerance": self.R4_TOLERANCE,
             "solver_residual": float(sol["residual"]),
-            "corrected_features": list(included),
+            # v3.11.9 (R21): "corrected" means at least one group was
+            # corrected; the other features in the solve are held (R5)
+            "corrected_features": [f for f in included if to_correct[f]],
+            "held_features": [f for f in included if not to_correct[f]],
         }
         logger.info(f"   • Weights: {w.min():.3f} to {w.max():.3f}; effective sample size "
                     f"{self.weight_summary['effective_n']:,.0f} of {len(w):,} rows")
@@ -9193,20 +9208,24 @@ class UniversalBiasClean:
             return out
 
         diagnostic_results = diagnostic_results or {}
-        corrected_features = list((getattr(self, "weight_summary", None) or {}).get("corrected_features") or [])
+        # v3.11.9 (R21): the features in the joint solve are the corrected
+        # and the held ones; fold weights are solved for both, as before
+        summary = getattr(self, "weight_summary", None) or {}
+        solve_features = (list(summary.get("corrected_features") or [])
+                          + list(summary.get("held_features") or []))
         solver = None
         if not diagnostic_results.get("requires_mitigation"):
             out["corrected_status"] = "not corrected"
         elif self.rebalance_method != "entropy_balancing":
             out["corrected_status"] = (f"not measured: the legacy '{self.rebalance_method}' method "
                                        f"resamples rows instead of weighting them")
-        elif not corrected_features:
+        elif not solve_features:
             out["corrected_status"] = "not corrected: every feature was left uncorrected"
         else:
             features = {f: c for f, c in self.engine._feature_map.items() if c in rows.columns}
             groups = {e["feature"]: list(e.get("corrected_groups") or [])
                       for e in (getattr(self, "rebalance_log", None) or [])
-                      if e.get("feature") in corrected_features}
+                      if e.get("feature") in solve_features}
 
             def solver(train_positions):
                 train = rows.iloc[train_positions]
