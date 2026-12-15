@@ -34,7 +34,7 @@ All outputs are informational and intended for bias exploration, research, and e
   - Domain-specific regulatory requirements
   - Organizational data governance policies
 
-BiasClean does **not** store personal data and cannot accept liability for datasets uploaded by users.
+BiasClean does **not** keep personal data: the web server deletes an uploaded file as soon as it has been read, and each result file once it has been downloaded, or 60 minutes after the run if it is not. Run locally, BiasClean writes its results only to the user's own `biasclean_results/` folder. BiasClean cannot accept liability for datasets uploaded by users.
 
 ---
 
@@ -49,7 +49,7 @@ BiasClean does **not** store personal data and cannot accept liability for datas
 - Has **not** been evaluated or approved by UK regulatory bodies
 - Must **not** be used for operational justice decisions, sentencing, or parole assessments
 
-**COMPAS validation results (5.6% bias reduction) demonstrate statistical improvements only** and do not constitute legal compliance.
+**COMPAS validation results (composite bias score 0.0797 to 0.0349 in v3.11.9) demonstrate statistical improvements in the weighted data only** and do not constitute legal compliance.
 
 ---
 
@@ -127,8 +127,9 @@ Education bias mitigation requires expert pedagogical review.
 ## 🔍 9. Limitations of Bias Mitigation
 
 **While BiasClean demonstrates statistical improvements:**
-- **5.6% bias reduction** on COMPAS is a research result, not a compliance guarantee
-- Industry SMOTE may create synthetic samples requiring real-world validation
+- The COMPAS result (composite bias score 0.0797 to 0.0349) is a research result, not a compliance guarantee
+- BiasClean equalises groups' outcome rates in the weighted data, not in a model's predictions: a model trained on its output must have its own predictions checked
+- BiasClean adds one weight per row and creates no synthetic rows; heavy weighting can reduce the effective sample size
 - Statistical significance ≠ practical impact or legal defensibility
 - Domain weights are evidence-based but require contextual adaptation
 - Bias mitigation requires **domain expertise**, **legal review**, and **stakeholder consultation**
@@ -176,5 +177,5 @@ For academic enquiries, documentation questions, or domain-specific clarificatio
 
 ---
 
-*Last updated: August 2026*  
-*BiasClean Toolkit v3.10.10*
+*Last updated: December 2026*  
+*BiasClean Toolkit v3.11.9*
