@@ -35,7 +35,7 @@ import traceback
 # a silent ModuleNotFoundError here means requests will fail at import
 # time before this server even starts.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from biasclean_v3_5_1_terminal import UniversalBiasClean, smart_read_csv
+from biasclean_v3_5_1_terminal import UniversalBiasClean, smart_read_csv, __version__ as PIPELINE_VERSION
 import pandas as pd
 
 app = Flask(__name__)
@@ -70,7 +70,8 @@ def index():
     """Serve the main HTML interface"""
     try:
         with open(HTML_TEMPLATE_PATH, 'r', encoding='utf-8') as f:
-            return f.read()
+            # R22 (15 Dec 2026): the page's version labels come from the pipeline
+            return f.read().replace('__BIASCLEAN_VERSION__', PIPELINE_VERSION)
     except FileNotFoundError:
         return """
         <h1>Error: HTML template not found</h1>
@@ -178,6 +179,7 @@ def analyze():
         # Extract key metrics for JSON response
         response_data = {
             'success': True,
+            'pipeline_version': PIPELINE_VERSION,
             'mode': mode,
             'timestamp': timestamp,
             'run_id': run_id
@@ -220,7 +222,10 @@ def analyze():
         diagnostics = results.get('diagnostics', {})
         validation = results.get('validation', {})
 
-        if diagnostics:
+        # R22 (15 Dec 2026): the correction fields are sent only when the
+        # diagnosis and correction stage ran (Legacy, or Audit-First that
+        # passed its audit); Audit-Only and a RED-blocked run send none.
+        if 'significant_bias_count' in diagnostics:
             initial_score = diagnostics.get('initial_bias_score', 0)
             final_score = diagnostics.get('final_bias_score', initial_score)
 
@@ -232,17 +237,9 @@ def analyze():
             response_data['bias_reduction'] = f"{bias_reduction:.1f}"
             response_data['significant_biases'] = str(diagnostics.get('significant_bias_count', 0))
 
-        if validation:
             integrity = validation.get('data_integrity', {})
-            if integrity:
-                response_data['data_retention'] = f"{integrity.get('retention_rate', 100):.1f}"
-        
-        # Default values if not present
-        response_data.setdefault('bias_reduction', '0.0')
-        response_data.setdefault('data_retention', '100.0')
-        response_data.setdefault('significant_biases', '0')
-        response_data.setdefault('vulnerable_groups', '0')
-        
+            if 'retention_rate' in integrity:
+                response_data['data_retention'] = f"{integrity['retention_rate']:.1f}"
         # Find generated files -- now inside this run's own subfolder,
         # not the shared PIPELINE_OUTPUT_DIR (files were already moved
         # out above, inside the lock).
