@@ -26,10 +26,23 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.9
+Version: 3.11.10
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.9: 15 December 2026
+Date: January 2026 (first release); version 3.11.10: 15 December 2026
+
+Changelog (3.11.9 -> 3.11.10): R24, GROUPS NOT CORRECTED NEVER CROSS.
+R4 let a group that was not corrected end up to 0.5 points on the other
+side of the overall rate, or 0.5 points further from it, and the
+minimum-change solver used that room: in the known-answer experiment
+(validation/known_answer.py, run ka_3119) 99 of 100 K1 seeds had such
+a crossing, 122 of 204 at exactly 0.5 points. R24: a group that is not
+corrected ends no further from the overall rate than it started and
+never past it; only the solver's residual remains. Corrected groups
+keep R4's rule. Test R24a. Batch r24: the fuse excluded nothing; final
+scores, corrected AUCs and corrected CSVs change in the ten corrected
+runs only (COMPAS, NIJ, studentInfo, ACS; Communities and Heart in
+Legacy).
 
 Changelog (3.11.8 -> 3.11.9): R21, "CORRECTED" MEANS A GROUP WAS
 CORRECTED (D19). weights.corrected_features listed every feature in
@@ -2156,7 +2169,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.9"
+__version__ = "3.11.10"
 
 # ============================================================================
 
@@ -5046,7 +5059,8 @@ class BiasCleanEngine:
           - a group listed in `corrected` ends within 0.5 points short of
             the overall rate, and never past it;
           - every other group ends no further from the overall rate than it
-            started, and not on the other side of it, beyond 0.5 points.
+            started, and never past it (v3.11.10, R24; only the solver's
+            residual remains).
         Missing values form their own group. Rows with the same groups and
         outcome get the same weight, so the problem is solved on those
         patterns, through its convex dual with L-BFGS-B, on proportions
