@@ -958,17 +958,17 @@
     <div class="description-card">
       <h3 class="description-title">
         <i class="fas fa-shield-alt"></i>
-        What's New in v3.0
+        How BiasClean v3.11 works
       </h3>
       <p class="description-text">
-        BiasClean v3.0 introduces <strong>Audit-First Mode</strong> with traffic-light governance 
-        (🟢 Green / 🟡 Yellow / 🔴 Red) to assess dataset safety before mitigation. New features include:
+        BiasClean audits your dataset with a traffic light 
+        (🟢 Green / 🟡 Yellow / 🔴 Red) before any correction. Where the audit allows it, it adds one weight per row so that groups' outcome rates move towards the overall rate in the weighted data, not in a model's predictions; every original row is kept.
         <ul>
           <li><strong>Pre-Mitigation Audit:</strong> Traffic-light system (🟢🟡🔴) evaluates deployment readiness</li>
           <li><strong>Three Operating Modes:</strong> Audit-First (recommended), Audit-Only, or Legacy</li>
-          <li><strong>Enhanced Monitoring:</strong> Stage-wise tracking with confidence intervals</li>
+          <li><strong>Measured uncertainty:</strong> 95% intervals for each feature's disparity and for the accuracy cost</li>
           <li><strong>7 Domain Frameworks:</strong> Justice, Healthcare, Finance, Hiring, Education, Business, Governance</li>
-          <li><strong>Advanced Reporting:</strong> HTML reports, visualizations, and deployment decision support</li>
+          <li><strong>Reporting:</strong> PDF report, a full audit trail (JSON) and the corrected dataset with a sample_weight column</li>
         </ul>
       </p>
     </div>
@@ -1148,24 +1148,24 @@
         <i class="fas fa-chart-line feature-icon"></i>
         <h4 class="feature-title">Enhanced Monitoring</h4>
         <p class="feature-text">
-          Stage-wise bias tracking, statistical confidence intervals, group rate monitoring, 
-          and sampling attribution for full transparency.
+          Per-feature disparity with 95% intervals, group rate monitoring, 
+          and every group that was not corrected listed with its reason.
         </p>
       </a>
       <a class="feature-card" href="https://ai-fairness.com/bias-clean-comprehensive-analytics/">
         <i class="fas fa-file-chart-pie feature-icon"></i>
         <h4 class="feature-title">Comprehensive Reporting</h4>
         <p class="feature-text">
-          HTML reports with visualizations, deployment decision support, feature interaction analysis, 
-          and v2.7 compatibility exports.
+          A PDF report (plain-language summary and technical detail), a full audit trail in JSON, 
+          and the accuracy cost of the correction with its 95% interval.
         </p>
       </a>
       <a class="feature-card" href="https://ai-fairness.com/bias-clean-industry-grade-smote/">
         <i class="fas fa-shield-check feature-icon"></i>
         <h4 class="feature-title">Integrity-Constrained</h4>
         <p class="feature-text">
-          Maintains data integrity with minimal sampling (typically 101-103% retention). 
-          Weight-prioritized mitigation focuses on highest-impact features first.
+          Every original row is kept: the correction is one weight per row, solved for all features 
+          at once, and no group is pushed past the overall rate.
         </p>
       </a>
     </div>
@@ -1544,33 +1544,35 @@ document.addEventListener('DOMContentLoaded', function(){
       const data = await response.json();
       
       if (response.ok && !data.error) {
-        // v3.0 response structure
-        const auditStatus = data.audit_status || 'YELLOW';
-        const auditScore = data.audit_score || data.bias_score || '0.099';
-        const biasReduction = data.bias_reduction || data.improvement || '24.8';
-        const dataRetention = data.data_retention || data.retention_rate || '101.3';
-        const significantBiases = data.significant_biases || '3';
-        const vulnerableGroups = data.vulnerable_groups || '5';
-        const recommendation = data.recommendation || 'REVIEW REQUIRED';
+        // R22 (15 Dec 2026): only what the run produced. A field the server
+        // does not send was not measured in this run, and is shown as such.
+        const NOT_MEASURED = 'not measured';
+        const has = v => v !== undefined && v !== null && v !== '';
+        const pct = v => has(v) ? `${v}%` : NOT_MEASURED;
+        const shown = v => has(v) ? v : NOT_MEASURED;
+        const auditStatus = data.audit_status;      // absent when no audit ran (Legacy)
+        const auditScore = data.audit_score;
+        const biasReduction = data.bias_reduction;  // absent when no correction stage ran
+        const dataRetention = data.data_retention;
+        const significantBiases = data.significant_biases;
+        const vulnerableGroups = data.vulnerable_groups;
+        const recommendation = data.recommendation;
+        const version = shown(data.pipeline_version);
         const mode = data.mode || selectedMode;
         
-        // File references. Server sends {corrected, report, audit_trail}
-        // -- report.pdf, not the older biasclean_report.html, and
-        // pipeline_summary.json no longer exists as of the v3.1
-        // consolidation; audit_trail.json is its replacement. run_id
-        // scopes downloads to this specific run.
+        // File references: only the files this run produced (server key
+        // {corrected, report, audit_trail}); run_id scopes the downloads.
         const runId = data.run_id;
-        const cleanedFile = data.files?.corrected || 'corrected_dataset.csv';
-        const reportFile = data.files?.report || 'report.pdf';
-        const auditTrailFile = data.files?.audit_trail || 'audit_trail.json';
+        const files = data.files || {};
         
-        showMessage('success', `✅ v__BIASCLEAN_VERSION__ Analysis Complete! ${auditIcon} ${auditStatus} - ${biasReduction}% bias reduction`);
+        const statusText = has(auditStatus) ? ` ${getAuditIcon(auditStatus)} ${auditStatus}` : '';
+        showMessage('success', `✅ BiasClean v${version} analysis complete!${statusText} Bias reduction: ${pct(biasReduction)}`);
         
         // Build results HTML
         let resultsHTML = '';
         
-        // Audit Result (if audit_first or audit_only mode)
-        if (mode !== 'legacy') {
+        // Audit Result (only when an audit ran: Audit-First or Audit-Only)
+        if (has(auditStatus)) {
           const auditIcon = getAuditIcon(auditStatus);
           const auditClass = getAuditClass(auditStatus);
           
@@ -1578,15 +1580,15 @@ document.addEventListener('DOMContentLoaded', function(){
             <div class="audit-result ${auditClass}">
               <div class="audit-icon">${auditIcon}</div>
               <div class="audit-title">Pre-Mitigation Audit: ${auditStatus}</div>
-              <div class="audit-score">${parseFloat(auditScore).toFixed(3)}</div>
+              <div class="audit-score">${has(auditScore) ? parseFloat(auditScore).toFixed(3) : NOT_MEASURED}</div>
               <div style="font-size: 1.1rem; margin: 10px 0;">
                 <strong>Bias Score</strong>
               </div>
               <div class="audit-recommendation">
-                <strong>Recommendation:</strong> ${recommendation}
+                <strong>Recommendation:</strong> ${shown(recommendation)}
               </div>
               <div style="margin-top: 15px; font-size: 0.95rem;">
-                Vulnerable Groups: ${vulnerableGroups}
+                Vulnerable Groups: ${shown(vulnerableGroups)}
               </div>
             </div>
           `;
@@ -1596,27 +1598,27 @@ document.addEventListener('DOMContentLoaded', function(){
         resultsHTML += `
           <div style="text-align: center;">
             <h3 style="color: var(--dark); margin-bottom: 25px; font-size: 1.5rem;">
-              <i class="fas fa-chart-bar"></i> BiasClean v__BIASCLEAN_VERSION__ Results
+              <i class="fas fa-chart-bar"></i> BiasClean v${version} Results
             </h3>
             
             <div class="results-metrics">
               <div class="metric-card">
-                <div class="metric-value" style="color: var(--success);">${biasReduction}%</div>
+                <div class="metric-value" style="color: var(--success);">${pct(biasReduction)}</div>
                 <div class="metric-label">Bias Reduction</div>
               </div>
               
               <div class="metric-card">
-                <div class="metric-value" style="color: var(--primary);">${dataRetention}%</div>
+                <div class="metric-value" style="color: var(--primary);">${pct(dataRetention)}</div>
                 <div class="metric-label">Data Retention</div>
               </div>
               
               <div class="metric-card">
-                <div class="metric-value" style="color: var(--accent);">${significantBiases}</div>
+                <div class="metric-value" style="color: var(--accent);">${shown(significantBiases)}</div>
                 <div class="metric-label">Significant Biases</div>
               </div>
         `;
         
-        if (vulnerableGroups) {
+        if (has(vulnerableGroups)) {
           resultsHTML += `
               <div class="metric-card">
                 <div class="metric-value" style="color: var(--warning);">${vulnerableGroups}</div>
@@ -1635,7 +1637,7 @@ document.addEventListener('DOMContentLoaded', function(){
               <p style="margin: 0; color: var(--dark); line-height: 1.6;">
                 <i class="fas fa-cog"></i> <strong>Configuration:</strong> ${domainSelect.options[domainSelect.selectedIndex].text}<br>
                 <i class="fas fa-shield-alt"></i> <strong>Mode:</strong> ${mode.replace('_', ' ').toUpperCase()}<br>
-                <i class="fas fa-info-circle"></i> Bias reduced by ${biasReduction}%. Data retention: ${dataRetention}%.
+                <i class="fas fa-info-circle"></i> Bias reduction: ${pct(biasReduction)}. Data retention: ${pct(dataRetention)}.
               </p>
             </div>
         `;
@@ -1643,17 +1645,15 @@ document.addEventListener('DOMContentLoaded', function(){
         // Download buttons
         resultsHTML += `
             <div class="download-buttons">
-              <a href="/download/${runId}/${cleanedFile}" class="download-btn" download>
+              ${files.corrected ? `<a href="/download/${runId}/${files.corrected}" class="download-btn" download>
                 <i class="fas fa-file-csv"></i> Download Corrected Dataset
-              </a>
-              
-              <a href="/download/${runId}/${reportFile}" class="download-btn secondary" download>
+              </a>` : ''}
+              ${files.report ? `<a href="/download/${runId}/${files.report}" class="download-btn secondary" download>
                 <i class="fas fa-file-pdf"></i> Download Report (PDF)
-              </a>
-              
-              <a href="/download/${runId}/${auditTrailFile}" class="download-btn secondary" download>
+              </a>` : ''}
+              ${files.audit_trail ? `<a href="/download/${runId}/${files.audit_trail}" class="download-btn secondary" download>
                 <i class="fas fa-file-alt"></i> Download Audit Trail (JSON)
-              </a>
+              </a>` : ''}
             </div>
           </div>
         `;
