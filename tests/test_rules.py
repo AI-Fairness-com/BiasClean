@@ -1386,6 +1386,52 @@ class R21_CorrectedMeansAGroupWasCorrected(unittest.TestCase):
             with self.subTest(held=feature):
                 self.assertEqual(self._corrected_groups(feature), [])
 
+class R24_GroupsNotCorrectedNeverCross(unittest.TestCase):
+    """R24a (approved 15 Dec 2026): a group that is not corrected ends no
+    further from the overall rate than it started and never past it, within
+    R5's numerical tolerance (0.01 points), not R4's 0.5 points. Data: the
+    known-answer case K1, seed 1 (validation/known_answer.py 1.0.0), where
+    pipeline 3.11.9 corrects Ethnicity and leaves Gender Male 0.5 points
+    past the overall rate. Audit-First, Justice domain, threshold 0.80."""
+
+    TOL = 1e-4
+
+    @staticmethod
+    def _data():
+        rng = np.random.default_rng(1)
+        n = 5000
+        race = rng.choice(["White", "Black", "Asian"], n, p=[0.60, 0.25, 0.15])
+        sex = rng.choice(["Male", "Female"], n, p=[0.50, 0.50])
+        age = rng.choice(["18-25", "26-45", "46+"], n, p=[0.30, 0.45, 0.25])
+        priors = rng.poisson(2.0, n)
+        p = np.where(race == "Asian", 0.20, 0.40)
+        outcome = (rng.random(n) < p).astype(int)
+        return pd.DataFrame({"race": race, "sex": sex, "age_cat": age,
+                             "priors_count": priors, "outcome": outcome})
+
+    @classmethod
+    def setUpClass(cls):
+        cls.result = run_pipeline(cls._data(), "justice", "outcome", mode="audit_first",
+                                  utility_predictors=["priors_count"])
+        cls.overall = (cls.result.audit.get("bias_scores") or {}).get("reference_rate")
+
+    def test_R24a_premise_ethnicity_corrected(self):
+        weights = self.result.audit.get("weights") or {}
+        self.assertEqual(weights.get("corrected_features"), ["Ethnicity"])
+
+    def test_R24a_groups_not_corrected_never_cross(self):
+        self.assertIsNotNone(self.overall)
+        for feature in ("Ethnicity", "Gender", "Age"):
+            for g in self.result.feature(feature).get("groups") or []:
+                if g.get("corrected") or g.get("class") != "correctable":
+                    continue
+                r0, r1 = float(g["rate_initial"]), float(g["rate_final"])
+                with self.subTest(feature=feature, group=g.get("group"), side="not past"):
+                    past = (1 if r0 > self.overall else -1) * (self.overall - r1)
+                    self.assertLessEqual(past, self.TOL)
+                with self.subTest(feature=feature, group=g.get("group"), side="no further"):
+                    self.assertLessEqual(abs(r1 - self.overall),
+                                         abs(r0 - self.overall) + self.TOL)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
