@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BiasClean v3.11.8 - Audit-First AI Fairness Engine</title>
+  <title>BiasClean v__BIASCLEAN_VERSION__ - Audit-First AI Fairness Engine</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
   <style>
     * {margin:0;padding:0;box-sizing:border-box;}
@@ -939,7 +939,7 @@
     <div class="hero-pattern"></div>
     <div class="hero-content">
       <div class="broom-icon">🧹</div>
-      <h1 class="logo">BiasClean<span class="version-badge">v3.11.8</span></h1>
+      <h1 class="logo">BiasClean<span class="version-badge">v__BIASCLEAN_VERSION__</span></h1>
       <h2 class="domain-title">Audit-First AI Fairness Engine</h2>
       <p class="tagline">
         Governance-aware bias detection and mitigation with pre-deployment safety audits
@@ -977,7 +977,7 @@
     <div id="upload" class="upload-card">
       <i class="fas fa-cloud-upload-alt upload-icon"></i>
       <h2 class="upload-title">Upload Your Dataset</h2>
-      <p class="upload-subtitle">Upload a CSV file to begin bias analysis with the v3.11.8 audit-first pipeline</p>
+      <p class="upload-subtitle">Upload a CSV file to begin bias analysis with the v__BIASCLEAN_VERSION__ audit-first pipeline</p>
 
       <form id="uploadForm" enctype="multipart/form-data">
         <!-- FILE INPUT -->
@@ -1090,7 +1090,7 @@
         <!-- SUBMIT BUTTON -->
         <button type="submit" id="submitBtn" class="submit-btn">
           <i class="fas fa-play-circle"></i>
-          Start BiasClean v3.11.8 Audit
+          Start BiasClean v__BIASCLEAN_VERSION__ Audit
         </button>
       </form>
 
@@ -1111,7 +1111,7 @@
       <!-- LOADING -->
       <div id="loadingSpinner" class="loading-spinner">
         <div class="spinner"></div>
-        <div class="loading-text">Running BiasClean v3.11.8 Pipeline...</div>
+        <div class="loading-text">Running BiasClean v__BIASCLEAN_VERSION__ Pipeline...</div>
         <div class="loading-subtext">
           This may take a few minutes. Processing includes: Audit → Mapping → Validation → Bias Detection → Mitigation → Reporting
         </div>
@@ -1481,7 +1481,7 @@ document.addEventListener('DOMContentLoaded', function(){
       
       fileName.textContent = '✅ Selected: ' + file.name + ' (' + formatFileSize(file.size) + ')';
       fileName.style.color = 'var(--success)';
-      showMessage('success', '✅ File selected: ' + file.name + ' - Ready for v3.11.8 audit');
+      showMessage('success', '✅ File selected: ' + file.name + ' - Ready for v__BIASCLEAN_VERSION__ audit');
 
             populateTargetColumnDropdown(file);
         } else {
@@ -1520,7 +1520,7 @@ document.addEventListener('DOMContentLoaded', function(){
     
     // Show loading state
     submitBtn.disabled = true;
-    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing v3.11.8 Pipeline...';
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing v__BIASCLEAN_VERSION__ Pipeline...';
     loadingSpinner.style.display = 'block';
     resultsSection.style.display = 'none';
     
@@ -1564,7 +1564,7 @@ document.addEventListener('DOMContentLoaded', function(){
         const reportFile = data.files?.report || 'report.pdf';
         const auditTrailFile = data.files?.audit_trail || 'audit_trail.json';
         
-        showMessage('success', `✅ v3.11.8 Analysis Complete! ${auditIcon} ${auditStatus} - ${biasReduction}% bias reduction`);
+        showMessage('success', `✅ v__BIASCLEAN_VERSION__ Analysis Complete! ${auditIcon} ${auditStatus} - ${biasReduction}% bias reduction`);
         
         // Build results HTML
         let resultsHTML = '';
@@ -1596,7 +1596,7 @@ document.addEventListener('DOMContentLoaded', function(){
         resultsHTML += `
           <div style="text-align: center;">
             <h3 style="color: var(--dark); margin-bottom: 25px; font-size: 1.5rem;">
-              <i class="fas fa-chart-bar"></i> BiasClean v3.11.8 Results
+              <i class="fas fa-chart-bar"></i> BiasClean v__BIASCLEAN_VERSION__ Results
             </h3>
             
             <div class="results-metrics">
@@ -1671,7 +1671,7 @@ document.addEventListener('DOMContentLoaded', function(){
     } finally {
       // Reset loading state
       submitBtn.disabled = false;
-      submitBtn.innerHTML = '<i class="fas fa-play-circle"></i> Start BiasClean v3.11.8 Audit';
+      submitBtn.innerHTML = '<i class="fas fa-play-circle"></i> Start BiasClean v__BIASCLEAN_VERSION__ Audit';
       loadingSpinner.style.display = 'none';
     }
   });
