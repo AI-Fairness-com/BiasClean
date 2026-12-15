@@ -11,15 +11,17 @@ Usage:
 Then open: http://localhost:5010
 """
 
-from flask import Flask, render_template, request, jsonify, send_file, send_from_directory
+from flask import Flask, Response, render_template, request, jsonify, send_file, send_from_directory
 from werkzeug.utils import secure_filename
 import os
 import sys
 import json
+import mimetypes
 import shutil
 import threading
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
+import logging
 import traceback
 
 # Import the BiasClean pipeline.
@@ -36,12 +38,15 @@ import traceback
 # time before this server even starts.
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from biasclean_v3_5_1_terminal import UniversalBiasClean, smart_read_csv, __version__ as PIPELINE_VERSION
+import biasclean_v3_5_1_terminal as _pipeline_module
 import pandas as pd
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  # 100MB max file size
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['RESULTS_FOLDER'] = 'biasclean_results'
+# R23 (15 Dec 2026): results never downloaded are deleted this long after the run
+app.config['RESULTS_MAX_AGE'] = timedelta(minutes=60)
 
 # Create necessary directories
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
@@ -61,6 +66,27 @@ os.makedirs(app.config['RESULTS_FOLDER'], exist_ok=True)
 # request at a time can be inside the pipeline's shared output folder.
 _pipeline_lock = threading.Lock()
 PIPELINE_OUTPUT_DIR = "biasclean_results"
+RESULT_FILES = ('corrected_dataset.csv', 'audit_trail.json', 'report.pdf')
+
+
+# R23 (15 Dec 2026): a run's folder is named <YYYYmmdd_HHMMSS>_<8 hex>. One
+# older than RESULTS_MAX_AGE is deleted at the next request, downloaded or not.
+def _purge_old_results():
+    root = app.config['RESULTS_FOLDER']
+    cutoff = datetime.now() - app.config['RESULTS_MAX_AGE']
+    for name in os.listdir(root):
+        path = os.path.join(root, name)
+        try:
+            started = datetime.strptime(name[:15], '%Y%m%d_%H%M%S')
+        except ValueError:
+            continue
+        if os.path.isdir(path) and started < cutoff:
+            shutil.rmtree(path, ignore_errors=True)
+
+
+@app.before_request
+def _before_request():
+    _purge_old_results()
 
 # Store HTML template path
 HTML_TEMPLATE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'templates', 'biasclean_v3_render.html')
@@ -143,6 +169,10 @@ def analyze():
                 'error': 'Could not parse this CSV',
                 'details': str(e)
             }), 400
+        finally:
+            # R23 (15 Dec 2026): the upload is deleted as soon as it has been read
+            if os.path.exists(upload_path):
+                os.remove(upload_path)
         
         # Each run gets its own results subfolder (timestamp + a short
         # random suffix, so two requests in the same second still can't
@@ -160,21 +190,32 @@ def analyze():
             )
 
             # Process dataset
-            results = pipeline.process_dataset(
-                df=df,
-                target_column=target_column,
-                auto_approve_threshold=0.80
-            )
-
-            # Relocate this run's output files out of the shared
-            # PIPELINE_OUTPUT_DIR into run_dir, still inside the lock,
-            # before any other queued request's pipeline run can start
-            # writing to the same shared path.
-            os.makedirs(run_dir, exist_ok=True)
-            for produced_name in ('corrected_dataset.csv', 'audit_trail.json', 'report.pdf'):
-                produced_path = os.path.join(PIPELINE_OUTPUT_DIR, produced_name)
-                if os.path.exists(produced_path):
-                    shutil.move(produced_path, os.path.join(run_dir, produced_name))
+            try:
+                results = pipeline.process_dataset(
+                    df=df,
+                    target_column=target_column,
+                    auto_approve_threshold=0.80
+                )
+            finally:
+                # Relocate this run's output files out of the shared
+                # PIPELINE_OUTPUT_DIR into run_dir, still inside the lock,
+                # before any other queued request's pipeline run can start
+                # writing to the same shared path. R23 (15 Dec 2026): also
+                # when the run fails, and with the run's log, whose handler
+                # is closed first, so nothing of the run stays behind.
+                os.makedirs(run_dir, exist_ok=True)
+                for produced_name in RESULT_FILES:
+                    produced_path = os.path.join(PIPELINE_OUTPUT_DIR, produced_name)
+                    if os.path.exists(produced_path):
+                        shutil.move(produced_path, os.path.join(run_dir, produced_name))
+                log_path = getattr(pipeline, '_log_file_path', None)
+                if log_path and os.path.exists(log_path):
+                    for handler in list(_pipeline_module.logger.handlers):
+                        if (isinstance(handler, logging.FileHandler)
+                                and os.path.abspath(handler.baseFilename) == os.path.abspath(log_path)):
+                            _pipeline_module.logger.removeHandler(handler)
+                            handler.close()
+                    shutil.move(log_path, os.path.join(run_dir, os.path.basename(log_path)))
 
         # Extract key metrics for JSON response
         response_data = {
@@ -286,7 +327,24 @@ def download_file(run_id, filename):
         if not file_path.startswith(results_root + os.sep):
             return jsonify({'error': 'Invalid path'}), 400
         if os.path.exists(file_path):
-            return send_file(file_path, as_attachment=True, download_name=safe_filename)
+            # R23 (15 Dec 2026): the file is deleted once it has been sent in
+            # full (after the last chunk, so an interrupted download keeps
+            # it until the 60-minute limit); the run's folder goes with its
+            # last result file.
+            run_dir = os.path.dirname(file_path)
+
+            def _send_then_delete():
+                with open(file_path, 'rb') as f:
+                    for chunk in iter(lambda: f.read(65536), b''):
+                        yield chunk
+                os.remove(file_path)
+                if not any(n in RESULT_FILES for n in os.listdir(run_dir)):
+                    shutil.rmtree(run_dir, ignore_errors=True)
+
+            mimetype = mimetypes.guess_type(safe_filename)[0] or 'application/octet-stream'
+            return Response(_send_then_delete(), mimetype=mimetype, headers={
+                'Content-Disposition': f'attachment; filename="{safe_filename}"',
+                'Content-Length': str(os.path.getsize(file_path))})
         else:
             return jsonify({'error': 'File not found'}), 404
     except Exception as e:
