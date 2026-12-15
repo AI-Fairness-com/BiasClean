@@ -5078,11 +5078,11 @@ class BiasCleanEngine:
                 if g in fixed:
                     low, high = (overall - tol, overall) if r < overall else (overall, overall + tol)
                 elif r < overall:
-                    low, high = r - tol, overall + tol
+                    low, high = r, overall
                 elif r > overall:
-                    low, high = overall - tol, r + tol
+                    low, high = overall, r
                 else:
-                    low, high = overall - tol, overall + tol
+                    low, high = overall, overall
                 rows.append(m)
                 lo.append(max(low, 0.0))
                 hi.append(min(high, 1.0))
