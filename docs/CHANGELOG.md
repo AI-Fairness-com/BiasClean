@@ -4,6 +4,19 @@ All notable changes to the BiasClean Toolkit will be documented in this file. Th
 
 > **Note on this update:** versions 3.1.0 through 3.6.9 below were consolidated from the pipeline's own internal changelog (embedded in `biasclean_v3_5_1_terminal.py`) and from two internal validation reports — *Phase 1: Consolidation & Regression Testing* and *BiasClean External Validation in Justice Domain (Phase 2)* — both dated 2026-07-30. Exact release dates for the individual 3.1.x–3.5.x versions were not available at the time of that update; only year is shown. Versions 3.7.1 through 3.10.0 below were similarly consolidated from Phase 3 (independent benchmark vs. AIF360/Aequitas) and Phase 3.5 (fairness-hardening workstreams A/B/C) validation records. Version 3.10.1 documents Phase 4's first completed workstream (dependency pinning), 3.10.2 documents the second (Dockerfile/reproducible environment), 3.10.3 documents the third (structured logging), and 3.10.4 documents the fourth and final (malformed-input handling). If you have the original dates, they should be added here. Versions 3.10.1 to 3.10.4 were issued twice: the entries below describe Phase 4's workstreams, while the pipeline's own header uses the same four numbers for Phase 5 fixes (3.10.1 removed target-column auto-detection; 3.10.2 matched camelCase and PascalCase column names; 3.10.3 added Finance-only SocioeconomicStatus keywords; 3.10.4 used the p-value to rank candidate columns). Both histories are kept as issued; nothing is renumbered.
 
+## [3.11.9] - 2026-12-15 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R21 (D19): "corrected" means a group was corrected. `weights.corrected_features` listed every feature in the joint solve, including features none of whose groups was corrected (Gender in ACS, COMPAS and studentInfo; Ethnicity and DisabilityStatus in NIJ). It now lists only the features with at least one corrected group; the other features in the solve are listed in a new field, `weights.held_features` (their groups kept within R5's limits, none corrected). Both keep the solve's order. The reference classifier re-solves with both lists, so no number changes. Tests R21a–b. On the 12 batch datasets, both modes, native and Docker, every field and delivered file equals 3.11.8 apart from the version and these two lists.
+
+## [3.11.8] - 2026-12-14 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R20 (D18): only what ran is reported. The SVM stage withdrawn by R9 still left traces in every run: a stage named `svm` in `stage_bias_scores` that copied the rebalanced score, an `svm_gate` block, `after_svm` entries in `reversal_checks`, and SVM stage names in the console. These are removed; `svm_enforcement` is now exactly `{"withdrawn": true, "requested": true or false, "applied": false}`, and the console names no SVM stage apart from R9's withdrawal line when SVM is requested. Tests R20a–c. Every delivered file, score, AUC and decision on the 12 batch datasets is unchanged.
+
+### 🔧 Changed
+- `templates/biasclean_v3_render.html` and `biasclean_server.py`: the web form no longer offers SVM (no option, text or setting); the page's version labels read v3.11.8.
+
 ## [3.11.7] - 2026-12-14 (behaviour specification, step 6)
 
 ### 🔧 Fixed
