@@ -26,10 +26,28 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.10
+Version: 3.11.11
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.10: 15 December 2026
+Date: January 2026 (first release); version 3.11.11: 16 December 2026
+
+Changelog (3.11.10 -> 3.11.11): R25, THE DELIVERY CHECK (THE REBUILT FUSE).
+The R5 fuse looked only at the features in the solve and at groups of 50
+or more rows, ignored every group that was not corrected and the
+missing-value group, and stopped looking once it had excluded every
+feature, so a defect in the solver could reach the delivered weights
+unseen (validation/test_r25.py, faults b to e: 100 of 100 seeds delivered
+a violation). R25: once the weights are final, every group of every mapped
+feature, the missing-value group and groups under 50 rows included, is
+recomputed from the table with plain grouping, independent of the solver.
+A corrected group may not end past the overall rate; an uncorrected group
+may not end past it, or further from it than it started (tolerance 0.01
+points). If every violation traces to an included feature, that feature is
+withdrawn and the problem is solved again; if any violation cannot be
+traced to an included feature, the whole correction is withdrawn
+(weights = 1). Weights that fail the check are never delivered.
+audit_trail.json gains delivery_check. Tests: validation/test_r25.py (T1
+fault injection, T2 retrospective, T3 no false alarms) and rule test R25a.
 
 Changelog (3.11.9 -> 3.11.10): R24, GROUPS NOT CORRECTED NEVER CROSS.
 R4 let a group that was not corrected end up to 0.5 points on the other
@@ -2169,7 +2187,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.10"
+__version__ = "3.11.11"
 
 # ============================================================================
 
@@ -4709,6 +4727,7 @@ class BiasCleanEngine:
         # v3.11.0 (R4): joint correction (default); the resampling methods
         # below are kept as legacy options to reproduce earlier results.
         self.weight_summary = None
+        self.delivery_check = None       # v3.11.11 (R25)
         if rebalance_method == "entropy_balancing":
             return self._transform_joint(df, diagnostic_results)
 
@@ -4932,6 +4951,8 @@ class BiasCleanEngine:
     # points of their bounds).
     R4_TOLERANCE = 0.005
     R4_SOLVER_RESIDUAL = 1e-5
+    # v3.11.11 (R25): 0.01 rate points, the tolerance of the delivery check
+    R25_TOLERANCE = 1e-4
 
     def _transform_joint(self, df: pd.DataFrame, diagnostic_results: Dict) -> pd.DataFrame:
         """v3.11.0 (R4, R5, R6): correct all significant features in one step.
@@ -4948,7 +4969,13 @@ class BiasCleanEngine:
         the one with the largest violation -- and the problem is solved
         again. An excluded feature's groups stay bound by the 'no further,
         same side' rule, so its rates cannot drift (D5). Every exclusion is
-        recorded in rebalance_excluded_features."""
+        recorded in rebalance_excluded_features.
+        R25 (v3.11.11): once R5 is satisfied, _r25_violations recomputes every
+        group of every mapped feature from the finished weights. If every
+        violation traces to an included feature, that feature is withdrawn
+        and the problem is solved again; if any cannot be traced, the whole
+        correction is withdrawn (weights = 1). Weights that fail are never
+        delivered; self.delivery_check records what was found and done."""
         target = self._target_column or diagnostic_results.get("target_column_used")
         floor = config.THRESHOLDS["min_samples_per_group"]
         overall = float(df[target].mean())
@@ -4973,6 +5000,8 @@ class BiasCleanEngine:
         self.rebalance_excluded_features = []
         included = list(significant)
         sol = None
+        delivery = {"rule": "R25", "passed": True, "action": "none", "violations": [],
+                    "withdrawn_features": [], "weights_delivered": True}
         while True:
             corrected = {f: to_correct[f] for f in included}
             sol = self._solve_joint_weights(df, target, features, corrected, overall)
@@ -4993,7 +5022,48 @@ class BiasCleanEngine:
             violations = self._r5_violations(df, df_after, target, features=list(included),
                                              corrected_groups=corrected, thresholds=thresholds)
             if not violations:
-                break
+                # v3.11.11 (R25): the delivery check, on the finished weights
+                found = self._r25_violations(df, sol["weights"], target, features, corrected, overall)
+                if not found:
+                    break
+                delivery["violations"].extend(found)
+                traced = {v["feature"] for v in found if v["feature"] in included}
+                top = max(found, key=lambda v: v["size"])
+                if len(traced) < len({v["feature"] for v in found}):
+                    # a violation in a feature that is not included cannot be
+                    # traced to a feature the correction can withdraw (decision A)
+                    logger.warning(f"\n   ⛔ R25 DELIVERY CHECK: {top['feature']} / {top['group']}: "
+                                   f"{top['kind']} ({top['size']:.4f}) cannot be traced to an "
+                                   f"included feature -- withdrawing the whole correction.")
+                    for f in list(included):
+                        self.rebalance_excluded_features.append({
+                            "feature": f,
+                            "reason": "withdrawn by the delivery check (R25): a violation could not be "
+                                      "traced to an included feature; the whole correction is withdrawn",
+                            "violation": float(top["size"]),
+                        })
+                    included.clear()
+                    sol = {"weights": np.ones(len(df)), "converged": True, "residual": 0.0,
+                           "violation_by_feature": {}}
+                    df_after = df.copy()
+                    df_after[WEIGHT_COLUMN] = sol["weights"]
+                    delivery["action"] = "correction_withdrawn"
+                    break
+                worst25 = max(traced, key=lambda f: max(v["size"] for v in found if v["feature"] == f))
+                size25 = max(v["size"] for v in found if v["feature"] == worst25)
+                logger.warning(f"\n   ⛔ R25 DELIVERY CHECK: '{worst25}' has the largest violation "
+                               f"({size25:.4f}) -- withdrawing it and solving again.")
+                self.rebalance_excluded_features.append({
+                    "feature": worst25,
+                    "reason": "withdrawn by the delivery check (R25): its weights left a group past "
+                              "the overall rate, or further from it than it started",
+                    "violation": float(size25),
+                })
+                included.remove(worst25)
+                delivery["withdrawn_features"].append(worst25)
+                if delivery["action"] == "none":
+                    delivery["action"] = "feature_withdrawn"
+                continue
             worst = max(violations, key=violations.get)
             logger.warning(f"\n   ⛔ R6 FUSE: '{worst}' has the largest reversal "
                            f"({violations[worst]:.4f}) -- excluding it and solving again.")
@@ -5005,6 +5075,7 @@ class BiasCleanEngine:
             })
             included.remove(worst)
 
+        self.delivery_check = delivery
         self.rebalance_log = [{
             "feature": f, "column": features[f], "method": "entropy_balancing",
             "total_removed": 0, "total_added": 0,
@@ -5347,6 +5418,48 @@ class BiasCleanEngine:
             if check and check.get("reversed"):
                 out[f] = float(check.get("violation") or 0.0)
         return out
+
+    def _r25_violations(self, df: pd.DataFrame, weights, target: str, features: Dict[str, str],
+                        corrected: Dict[str, List[str]], overall: float) -> List[Dict[str, Any]]:
+        """v3.11.11 (R25): the delivery check. Recomputes every group of every
+        mapped feature -- the missing-value group and groups under 50 rows
+        included -- from the finished weights, with plain grouping that does
+        not use the solver, and returns the violations, largest first:
+          - a corrected group ends past the overall rate;
+          - a group that is not corrected ends past it;
+          - a group that is not corrected ends further from it than it began.
+        Tolerance R25_TOLERANCE (0.01 points). Each entry: {feature, column,
+        group, kind, size, n, rate_initial, rate_final}. An empty list means
+        the weights may be delivered."""
+        tol = self.R25_TOLERANCE
+        known = df[target].notna().to_numpy()
+        y = df[target].to_numpy(dtype=float)[known]
+        w = np.asarray(weights, dtype=float)[known]
+        out = []
+        for f, c in features.items():
+            if c not in df.columns:
+                continue
+            labels = df[c].astype(object).where(df[c].notna(), "__missing__").astype(str).to_numpy()[known]
+            fixed = set(corrected.get(f, []))
+            for g in sorted(set(labels)):
+                m = labels == g
+                r0 = float(y[m].mean())
+                r1 = float((w[m] * y[m]).sum() / w[m].sum())
+                past = float(np.sign(r0 - overall)) * (overall - r1)
+                farther = abs(r1 - overall) - abs(r0 - overall)
+                kind = None
+                if g in fixed:
+                    if past > tol:
+                        kind = "corrected group past the overall rate"
+                elif past > tol:
+                    kind = "uncorrected group past the overall rate"
+                elif farther > tol:
+                    kind = "uncorrected group farther from the overall rate"
+                if kind:
+                    out.append({"feature": f, "column": c, "group": g, "kind": kind,
+                                "size": float(max(past, farther)), "n": int(m.sum()),
+                                "rate_initial": r0, "rate_final": r1})
+        return sorted(out, key=lambda v: -v["size"])
 
     def _max_correction_without_crossing(self, positives: float, group_size: float,
                                         overall_mean: float, direction: str) -> int:
@@ -8318,6 +8431,7 @@ class UniversalBiasClean:
                 self.rebalance_log = list(self.engine.rebalance_log)
                 self.reversal_checks = dict(getattr(self.engine, "reversal_checks", {}) or {})
                 self.weight_summary = getattr(self.engine, "weight_summary", None)  # v3.11.0 (R4)
+                self.delivery_check = getattr(self.engine, "delivery_check", None)  # v3.11.11 (R25)
 
                 # v3.4.0 Fairness Regulator ("the thermostat" -- proactive
                 # clip in _rebalance_feature_weighted/_rebalance_feature_
@@ -9045,6 +9159,7 @@ class UniversalBiasClean:
         results["group_tables"] = self._build_group_tables(
             feature_map, target_column, effective_target_column, diagnostic_results)
         results["weight_summary"] = getattr(self, "weight_summary", None)  # v3.11.0 (R4)
+        results["delivery_check"] = getattr(self, "delivery_check", None)  # v3.11.11 (R25)
         # v3.11.0 (R7): how each disparity was measured, with its interval;
         # shared by the report and audit_trail.json
         results["disparity_measures"] = self._build_disparity_measures(
@@ -9530,6 +9645,11 @@ class UniversalBiasClean:
             # v3.11.0 (R4): the correction is the sample_weight column of
             # corrected_dataset.csv; this summarises it (None: no weights)
             "weights": self.results.get("weight_summary"),
+            # v3.11.11 (R25): what the delivery check found and did; with no
+            # weights there was nothing to check
+            "delivery_check": self.results.get("delivery_check") or {
+                "rule": "R25", "passed": True, "action": "none", "violations": [],
+                "withdrawn_features": [], "weights_delivered": False},
             # v3.11.0 (R11): what the correction cost in accuracy
             "utility": self.results.get("utility"),
             "deployment_decision": self.results.get("deployment_info", {}).get("deployment_decision"),
