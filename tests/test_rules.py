@@ -50,6 +50,7 @@ by a fixed stub, BiasCleanEngine._r5_violations(..., features=[...]) ->
 {feature: size of violation}.
 """
 
+import os
 import tempfile
 import unittest
 
@@ -1432,6 +1433,87 @@ class R24_GroupsNotCorrectedNeverCross(unittest.TestCase):
                 with self.subTest(feature=feature, group=g.get("group"), side="no further"):
                     self.assertLessEqual(abs(r1 - self.overall),
                                          abs(r0 - self.overall) + self.TOL)
+
+class R25_DeliveryCheck(unittest.TestCase):
+    """R25a (approved 16 Dec 2026): whatever the solver reports, the weights
+    delivered leave no group of a mapped feature past the overall rate, nor
+    (if not corrected) further from it than it started, within 0.01 points.
+    A fault is injected into the solver (a test double, as in R6): in the
+    first solve, the largest group that is not corrected is pushed 2.0 points
+    further from the overall rate, and the solver still reports success.
+    Data: the known-answer case K1, seed 1. Audit-First, Justice domain."""
+
+    TOL = 1e-4
+    SHIFT = 0.02
+
+    @classmethod
+    def setUpClass(cls):
+        from unittest import mock
+        original = bc.BiasCleanEngine._solve_joint_weights
+        state = {"calls": 0, "group": None}
+
+        def faulty(self, df, target, features, corrected, overall):
+            sol = original(self, df, target, features, corrected, overall)
+            state["calls"] += 1
+            if state["calls"] > 1:
+                return sol
+            feat = next((f for f in features if corrected.get(f)), None)
+            if feat is None:
+                return sol
+            col = features[feat]
+            lab = df[col].astype(object).where(df[col].notna(), "__missing__").astype(str)
+            known = df[target].notna()
+            y = df[target].astype(float).to_numpy()
+            names = [g for g in lab[known].value_counts().index
+                     if g not in set(corrected[feat])]
+            mask = ((lab == names[0]) & known).to_numpy()
+            w = np.array(sol["weights"], dtype=float)
+            total = w[mask].sum()
+            r0 = (w[mask] * y[mask]).sum() / total
+            goal = r0 + (1.0 if r0 > overall else -1.0) * cls.SHIFT
+            pos, neg = mask & (y == 1), mask & (y == 0)
+            w[pos] *= goal * total / w[pos].sum()
+            w[neg] *= (1.0 - goal) * total / w[neg].sum()
+            state["group"] = (col, names[0])
+            sol = dict(sol)
+            sol["weights"] = w
+            return sol
+
+        with mock.patch.object(bc.BiasCleanEngine, "_solve_joint_weights", faulty):
+            cls.result = run_pipeline(R24_GroupsNotCorrectedNeverCross._data(), "justice",
+                                      "outcome", mode="audit_first",
+                                      utility_predictors=["priors_count"])
+        cls.state = state
+        cls.delivered = pd.read_csv(os.path.join(cls.result.folder, "biasclean_results",
+                                                 "corrected_dataset.csv"))
+
+    def test_R25a_premise_fault_was_injected(self):
+        self.assertIsNotNone(self.state["group"])
+
+    def test_R25a_delivered_weights_leave_no_group_past_the_overall_rate(self):
+        d = self.delivered
+        w = d[bc.WEIGHT_COLUMN].to_numpy(dtype=float)
+        y = d["outcome"].astype(float).to_numpy()
+        overall = float((w * y).sum() / w.sum())
+        for col in ("race", "sex", "age_cat"):
+            lab = d[col].astype(object).where(d[col].notna(), "__missing__").astype(str)
+            for g in lab.unique():
+                m = (lab == g).to_numpy()
+                r1 = float((w[m] * y[m]).sum() / w[m].sum())
+                r0 = float(y[m].mean())
+                with self.subTest(column=col, group=g, side="not past"):
+                    past = (1 if r0 > overall else -1) * (overall - r1)
+                    self.assertLessEqual(past, self.TOL)
+
+    def test_R25a_the_trail_records_the_violation_and_the_action(self):
+        check = self.result.audit.get("delivery_check") or {}
+        self.assertEqual(check.get("rule"), "R25")
+        self.assertTrue(check.get("violations"))
+        self.assertIn(check.get("action"), ("feature_withdrawn", "correction_withdrawn"))
+        if check.get("action") == "correction_withdrawn":
+            w = self.delivered[bc.WEIGHT_COLUMN].to_numpy(dtype=float)
+            self.assertTrue(np.allclose(w, 1.0))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
