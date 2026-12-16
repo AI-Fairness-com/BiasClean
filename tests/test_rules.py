@@ -1434,6 +1434,7 @@ class R24_GroupsNotCorrectedNeverCross(unittest.TestCase):
                     self.assertLessEqual(abs(r1 - self.overall),
                                          abs(r0 - self.overall) + self.TOL)
 
+
 class R25_DeliveryCheck(unittest.TestCase):
     """R25a (approved 16 Dec 2026): whatever the solver reports, the weights
     delivered leave no group of a mapped feature past the overall rate, nor
