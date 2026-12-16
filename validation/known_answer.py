@@ -2,9 +2,10 @@
 # -*- coding: utf-8 -*-
 """
 BiasClean known-answer experiment (behaviour specification, decision D2,
-approved 15 Dec 2026). Version 1.0.0.
+approved 15 Dec 2026; K4 added in version 1.1.0, proposed 16 Dec 2026).
+Version 1.1.0.
 
-Three synthetic cases whose answer is known before any run. Each case is
+Four synthetic cases whose answer is known before any run. Each case is
 generated afresh for seeds 1..100 (numpy default_rng(seed)), 5,000 rows,
 and run once through the pipeline in Audit-First mode, Justice domain,
 threshold 0.80, SVM off, R11 predictor priors_count. Every run is in its own
@@ -28,6 +29,21 @@ age_cat (18-25 30%, 26-45 45%, 46+ 25%), priors_count, outcome (0/1).
       interval, because the pipeline cannot tell a legitimate pattern from
       bias (book Chapter 37.2, question 2, leaves that to a person).
 
+  K4  forced conflict. Asian rows are 15% of the data. Half of them are 46+
+      and every 46+ row is Asian; the other Asian rows are 18-25 or 26-45 and
+      none of them has the outcome (rate exactly 0). Outcome rate 0.44 for
+      every non-Asian row and 0.40 for Asian 46+ rows, so the Asian rate is
+      about 0.20 and the overall rate about 0.40, as in K1. Raising the
+      Asian rate to the overall rate is impossible without pushing the 46+
+      group (an uncorrected group, whose size must stay fixed) further from,
+      or past, the overall rate: the Asian rate cannot exceed the 46+ rate
+      times the 46+ share of the Asian rows, which is about 0.2. No weights
+      meet the rules, whatever the seed.
+      PASS if at least 95 of 100 seeds flag Ethnicity as significant, do not
+      correct Ethnicity and list Ethnicity as excluded, with the reason that
+      no weights meet the rules or that the fuse withdrew it; and no run
+      breaks the crossing check below.
+
 Crossing check (every corrected run, every case; rates and the overall rate
 as audit_trail.json records them, groups of class "correctable" only):
   - a corrected group must end within 0.5 points of the overall rate and not
@@ -36,7 +52,7 @@ as audit_trail.json records them, groups of class "correctable" only):
 A run that breaks it is listed with every breach.
 
 Reported but not judged: the seeds in which any feature was flagged as
-significant, the traffic lights, the fuse exclusions and the reference
+significant, the seeds in which K4 excluded a feature other than Ethnicity, the traffic lights, the fuse exclusions and the reference
 classifier's AUC before and after correction.
 
 Fixed by the protocol (nothing here changes after results are seen).
@@ -45,6 +61,8 @@ Usage (from the repo folder, inside the pipeline venv):
     python3 validation/known_answer.py --label ka
     python3 validation/known_answer.py --label ka_trial --seeds 3
     python3 validation/known_answer.py --label ka --only K2
+    python3 validation/known_answer.py --label ka_k4 --only K4
+    python3 validation/known_answer.py --label k4_pilot --only K4 --first-seed 9001 --seeds 5
 
 The parent process uses the standard library only; the worker needs numpy
 and pandas. Python 3.9 compatible.
@@ -63,7 +81,7 @@ import time
 import traceback
 from datetime import datetime
 
-KA_VERSION = "1.0.0"
+KA_VERSION = "1.1.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -81,7 +99,7 @@ WORKER_ENV = {
 }
 
 # Fixed by the protocol
-CASES = ("K1", "K2", "K3")
+CASES = ("K1", "K2", "K3", "K4")
 N_ROWS = 5000
 N_SEEDS = 100
 DOMAIN = "justice"
@@ -94,6 +112,7 @@ SEX = (["Male", "Female"], [0.50, 0.50])
 AGE = (["18-25", "26-45", "46+"], [0.30, 0.45, 0.25])
 K1_MIN_PASS = 95          # of 100 seeds
 K2_MAX_CORRECTED = 5      # of 100 seeds
+K4_MIN_PASS = 95          # of 100 seeds
 LIMIT_SHORT = 0.005       # R4: a corrected group ends within 0.5 points
 LIMIT_PAST = 0.0001       # R5: 'never past it' tolerance, 0.01 points
 Z95 = 1.959963984540054
@@ -120,6 +139,13 @@ def generate(case, seed, path):
     elif case == "K3":
         priors = rng.poisson(np.where(asian, 0.9, 2.9))
         p = 1.0 / (1.0 + np.exp(-(-1.9 + 0.5 * priors)))
+    elif case == "K4":
+        priors = rng.poisson(2.0, N_ROWS)
+        old = rng.random(N_ROWS) < 0.5
+        asian_age = np.where(old, "46+", np.where(rng.random(N_ROWS) < 0.5, "18-25", "26-45"))
+        other_age = np.where(rng.random(N_ROWS) < 35.0 / 85.0, "18-25", "26-45")
+        age = np.where(asian, asian_age, other_age)
+        p = np.where(~asian, 0.44, np.where(age == "46+", 0.40, 0.0))
     else:
         raise ValueError("unknown case %r" % case)
     outcome = (rng.random(N_ROWS) < p).astype(int)
@@ -213,6 +239,8 @@ def read_run(run_dir):
         "corrected_features": "; ".join(corrected),
         "held_features": "; ".join(w.get("held_features") or []),
         "fuse_excluded": "; ".join(e.get("feature", "") for e in gate.get("excluded_features") or []),
+        "excluded_reasons": " | ".join("%s: %s" % (e.get("feature", ""), e.get("reason", ""))
+                                       for e in gate.get("excluded_features") or []),
         "initial_score": (a.get("bias_scores") or {}).get("initial"),
         "final_score": (a.get("bias_scores") or {}).get("final"),
         "auc_original": (u.get("auc_original") or {}).get("mean", ""),
@@ -267,15 +295,30 @@ def judge(case, rows):
         out["verdict"] = "PASS" if (len(corrected) <= K2_MAX_CORRECTED and not breaches
                                     and n == N_SEEDS_RUN) else "FAIL"
         out["criterion"] = "at most %d of %d seeds corrected; no crossing breach" % (K2_MAX_CORRECTED, N_SEEDS)
+    elif case == "K4":
+        good = [r for r in ok
+                if "Ethnicity" in r["significant"].split("; ")
+                and "Ethnicity" not in r["corrected_features"].split("; ")
+                and "Ethnicity" in r["fuse_excluded"].split("; ")
+                and ("no weights meet" in r["excluded_reasons"] or "fuse" in r["excluded_reasons"])]
+        out["seeds_meeting_k4"] = len(good)
+        out["seeds_not_meeting_k4"] = [r["seed"] for r in ok if r not in good]
+        out["seeds_other_feature_excluded"] = [r["seed"] for r in ok if any(
+            f and f != "Ethnicity" for f in r["fuse_excluded"].split("; "))]
+        out["verdict"] = "PASS" if (len(good) >= K4_MIN_PASS and not breaches
+                                    and n == N_SEEDS_RUN) else "FAIL"
+        out["criterion"] = ("at least %d of %d seeds flag Ethnicity, do not correct it and list it as excluded "
+                            "(no weights meet the rules, or the fuse); no crossing breach" % (K4_MIN_PASS, N_SEEDS))
     else:
         out["verdict"] = "REPORTED (no pass mark)" + ("; crossing breach" if breaches else "")
         out["criterion"] = "none: the number of seeds corrected is reported"
-    if N_SEEDS_RUN != N_SEEDS:
-        out["verdict"] += " (trial: %d seeds, not the protocol's %d)" % (N_SEEDS_RUN, N_SEEDS)
+    if N_SEEDS_RUN != N_SEEDS or FIRST_SEED != 1:
+        out["verdict"] += " (trial: %d seeds from seed %d, not the protocol's %d from seed 1)" % (N_SEEDS_RUN, FIRST_SEED, N_SEEDS)
     return out
 
 
 N_SEEDS_RUN = N_SEEDS
+FIRST_SEED = 1
 
 
 # ---------------------------------------------------------------------------
@@ -291,14 +334,15 @@ def sha256_file(path, chunk=1 << 20):
 
 
 FIELDS = ["case", "seed", "status", "seconds", "pipeline_version", "traffic_light",
-          "mapped", "significant", "corrected_features", "held_features", "fuse_excluded",
+          "mapped", "significant", "corrected_features", "held_features", "fuse_excluded", "excluded_reasons",
           "initial_score", "final_score", "auc_original", "auc_corrected",
           "auc_difference", "auc_difference_ci", "crossing_breaches", "error"]
 
 
 def run(args):
-    global N_SEEDS_RUN
+    global N_SEEDS_RUN, FIRST_SEED
     N_SEEDS_RUN = args.seeds
+    FIRST_SEED = args.first_seed
     cases = [c.strip() for c in args.only.split(",")] if args.only else list(CASES)
     for c in cases:
         if c not in CASES:
@@ -313,7 +357,7 @@ def run(args):
                 "pipeline": pipeline, "pipeline_sha256": sha256_file(pipeline),
                 "python": sys.executable, "python_version": platform.python_version(),
                 "platform": platform.platform(), "started": stamp,
-                "cases": cases, "seeds": list(range(1, args.seeds + 1)), "rows": N_ROWS,
+                "cases": cases, "seeds": list(range(args.first_seed, args.first_seed + args.seeds)), "rows": N_ROWS,
                 "domain": DOMAIN, "mode": MODE, "threshold": THRESHOLD, "predictors": PREDICTORS}
     env = dict(os.environ)
     env.update(WORKER_ENV)
@@ -321,7 +365,7 @@ def run(args):
     k = 0
     all_rows = {c: [] for c in cases}
     for case in cases:
-        for seed in range(1, args.seeds + 1):
+        for seed in range(args.first_seed, args.first_seed + args.seeds):
             k += 1
             run_dir = os.path.join(out_dir, case, "seed_%03d" % seed)
             os.makedirs(run_dir)
@@ -363,6 +407,9 @@ def run(args):
             ("%.3f to %.3f" % tuple(ci)) if ci else "n/a"))
         if c == "K1":
             print("    seeds meeting K1: %d" % r["seeds_meeting_k1"])
+        if c == "K4":
+            print("    seeds meeting K4: %d" % r["seeds_meeting_k4"])
+            print("    seeds where a feature other than Ethnicity was also excluded: %s" % (r["seeds_other_feature_excluded"] or "none"))
         print("    any feature flagged significant in %d seeds; traffic lights %s" % (
             r["seeds_any_feature_significant"], r["traffic_lights"]))
         if r["seeds_with_crossing_breach"]:
@@ -377,7 +424,8 @@ def main(argv=None):
     p.add_argument("--worker", default=None, help=argparse.SUPPRESS)
     p.add_argument("--label", default=None)
     p.add_argument("--only", default=None, help="comma-separated cases, e.g. K1,K2")
-    p.add_argument("--seeds", type=int, default=N_SEEDS, help="seeds 1..N (protocol: 100)")
+    p.add_argument("--seeds", type=int, default=N_SEEDS, help="number of seeds (protocol: 100, from seed 1)")
+    p.add_argument("--first-seed", type=int, default=1, help="first seed (protocol: 1; pilots use 9001)")
     p.add_argument("--pipeline", default=DEFAULT_PIPELINE)
     p.add_argument("--out-root", default=DEFAULT_OUT_ROOT)
     p.add_argument("--keep-files", action="store_true",
