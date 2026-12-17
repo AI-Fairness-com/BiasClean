@@ -4,6 +4,24 @@ All notable changes to the BiasClean Toolkit will be documented in this file. Th
 
 > **Note on this update:** versions 3.1.0 through 3.6.9 below were consolidated from the pipeline's own internal changelog (embedded in `biasclean_v3_5_1_terminal.py`) and from two internal validation reports — *Phase 1: Consolidation & Regression Testing* and *BiasClean External Validation in Justice Domain (Phase 2)* — both dated 2026-07-30. Exact release dates for the individual 3.1.x–3.5.x versions were not available at the time of that update; only year is shown. Versions 3.7.1 through 3.10.0 below were similarly consolidated from Phase 3 (independent benchmark vs. AIF360/Aequitas) and Phase 3.5 (fairness-hardening workstreams A/B/C) validation records. Version 3.10.1 documents Phase 4's first completed workstream (dependency pinning), 3.10.2 documents the second (Dockerfile/reproducible environment), 3.10.3 documents the third (structured logging), and 3.10.4 documents the fourth and final (malformed-input handling). If you have the original dates, they should be added here. Versions 3.10.1 to 3.10.4 were issued twice: the entries below describe Phase 4's workstreams, while the pipeline's own header uses the same four numbers for Phase 5 fixes (3.10.1 removed target-column auto-detection; 3.10.2 matched camelCase and PascalCase column names; 3.10.3 added Finance-only SocioeconomicStatus keywords; 3.10.4 used the p-value to rank candidate columns). Both histories are kept as issued; nothing is renumbered.
 
+## [3.11.11] - 2026-12-16 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R25: the delivery check (the rebuilt fuse). The R5 fuse looked only at the features in the solve and at groups of 50 rows or more, ignored every group that was not corrected and the missing-value group, and stopped looking once it had excluded every feature, so a defect in the solver could reach the delivered weights unseen (`validation/test_r25.py`, faults b to e: 100 of 100 seeds delivered a violation). Once the weights are final, every group of every mapped feature, the missing-value group and groups under 50 rows included, is now recomputed from the table with plain grouping, independent of the solver. A corrected group may not end past the overall rate; an uncorrected group may not end past it, or further from it than it started (tolerance 0.01 points). If every violation traces to an included feature, that feature is withdrawn and the problem is solved again; if any violation cannot be traced to an included feature, the whole correction is withdrawn (weights = 1). Weights that fail the check are never delivered.
+
+### ✨ Added
+- `audit_trail.json` gains `delivery_check`.
+- `validation/test_r25.py` (T1 fault injection, T2 retrospective, T3 no false alarms) and rule test R25a.
+
+### ✅ Validation
+- On the 12 batch datasets, both modes, 3.11.11 gives the same scores, intervals and verdicts as 3.11.10, and the corrected files are identical (same SHA-256).
+
+## [3.11.10] - 2026-12-15 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R24: groups not corrected never cross. R4 let a group that was not corrected end up to 0.5 points on the other side of the overall rate, or 0.5 points further from it, and the minimum-change solver used that room: in the known-answer experiment (`validation/known_answer.py`, run ka_3119) 99 of 100 K1 seeds had such a crossing, 122 of 204 at exactly 0.5 points. A group that is not corrected now ends no further from the overall rate than it started and never past it; only the solver's residual remains. Corrected groups keep R4's rule. Test R24a.
+- On the 12 batch datasets the fuse excluded nothing; final scores, corrected AUCs and corrected files change in the ten corrected runs only (COMPAS, NIJ, studentInfo, ACS; Communities and Heart in Legacy).
+
 ## [3.11.9] - 2026-12-15 (behaviour specification, step 6)
 
 ### 🔧 Fixed
