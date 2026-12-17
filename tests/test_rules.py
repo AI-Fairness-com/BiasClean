@@ -1583,5 +1583,51 @@ class R26_TiedLowestGroups(unittest.TestCase):
             self.assertEqual(check.get("disadvantaged_after_tied"), ["A"])
 
 
+# ---------------------------------------------------------------------------
+# Agreement rule 3  A percentage is compared as the rate it stands for
+# ---------------------------------------------------------------------------
+
+class AgreementRule3_PercentagesAreRates(unittest.TestCase):
+    """Agreement rule 3 (validation/run_batch.py 1.3.0): a value whose name
+    ends in _pct is a percentage and is compared as the rate it stands for
+    (divided by 100), so the tolerance means the same for 5.41 per cent as
+    for 0.0541. Found by the native-vs-Docker check of 3.11.11: COMPAS
+    worst_group_improvement_pct 5.40979 against 5.41040 is 6e-6 as a rate,
+    inside the solver's 1e-5, and was reported beyond 1e-4."""
+
+    @staticmethod
+    def _diff(a, b, tol=1e-4):
+        import importlib.util
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                            "validation", "run_batch.py")
+        spec = importlib.util.spec_from_file_location("run_batch_under_test", path)
+        rb = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(rb)
+        out = []
+        rb._diff(a, b, "audit_trail", out, 50, tol, {})
+        return out
+
+    @staticmethod
+    def _pct(v):
+        return {"features": {"Ethnicity": {"worst_group_improvement_pct": v}}}
+
+    def test_a_percentage_within_the_rate_tolerance_agrees(self):
+        self.assertEqual(self._diff(self._pct(5.40979230330837),
+                                    self._pct(5.410403884842886)), [])
+
+    def test_b_percentage_beyond_the_rate_tolerance_is_reported(self):
+        """0.02 points is 2e-4 as a rate, beyond 1e-4."""
+        out = self._diff(self._pct(5.40), self._pct(5.42))
+        self.assertEqual(len(out), 1)
+        self.assertIn("beyond tolerance", out[0])
+
+    def test_c_a_rate_is_still_compared_at_the_tolerance(self):
+        rate = lambda v: {"features": {"Ethnicity": {"worst_group_rate": v}}}
+        with self.subTest("2e-4 apart is reported"):
+            self.assertEqual(len(self._diff(rate(0.0541), rate(0.0543))), 1)
+        with self.subTest("5e-5 apart agrees"):
+            self.assertEqual(self._diff(rate(0.05410), rate(0.05415)), [])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
