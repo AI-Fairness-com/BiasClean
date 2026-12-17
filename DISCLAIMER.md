@@ -49,7 +49,7 @@ BiasClean does **not** keep personal data: the web server deletes an uploaded fi
 - Has **not** been evaluated or approved by UK regulatory bodies
 - Must **not** be used for operational justice decisions, sentencing, or parole assessments
 
-**COMPAS validation results (composite bias score 0.0797 to 0.0349 in v3.11.9) demonstrate statistical improvements in the weighted data only** and do not constitute legal compliance.
+**COMPAS validation results (composite bias score 0.0797 to 0.0303 in v3.11.12) demonstrate statistical improvements in the weighted data only** and do not constitute legal compliance.
 
 ---
 
@@ -127,7 +127,7 @@ Education bias mitigation requires expert pedagogical review.
 ## 🔍 9. Limitations of Bias Mitigation
 
 **While BiasClean demonstrates statistical improvements:**
-- The COMPAS result (composite bias score 0.0797 to 0.0349) is a research result, not a compliance guarantee
+- The COMPAS result (composite bias score 0.0797 to 0.0303) is a research result, not a compliance guarantee
 - BiasClean equalises groups' outcome rates in the weighted data, not in a model's predictions: a model trained on its output must have its own predictions checked
 - BiasClean adds one weight per row and creates no synthetic rows; heavy weighting can reduce the effective sample size
 - Statistical significance ≠ practical impact or legal defensibility
@@ -178,4 +178,4 @@ For academic enquiries, documentation questions, or domain-specific clarificatio
 ---
 
 *Last updated: December 2026*  
-*BiasClean Toolkit v3.11.9*
+*BiasClean Toolkit v3.11.12*
