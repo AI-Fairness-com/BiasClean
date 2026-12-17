@@ -146,7 +146,7 @@ Twelve real datasets, run with the batch runner in `audit_first` mode on macOS (
 | Bar Pass | Education | 22,407 | GREEN | 0.0226, not corrected | 0.8764, original only |
 | OULAD studentInfo | Education | 32,593 | YELLOW | 0.0895 → 0.0119 | 0.6501 → 0.6499 (−0.0007 to 0.0003) |
 | Bank Marketing | Business | 45,211 | YELLOW | 0.0166, not corrected | 0.7655, original only |
-| ACS Public Coverage (WA) | Governance | 24,312 | YELLOW | 0.2766 → 0.0710 | 0.6638 → 0.6594 (−0.0070 to −0.0018) |
+| ACS Public Coverage (WA) | Governance | 24,312 | YELLOW | 0.2766 → 0.0737 | 0.6638 → 0.6601 (−0.0063 to −0.0012) |
 
 North Carolina traffic stops (Stanford Open Policing Project; 20,286,645 rows used, not in this repository): YELLOW, score 0.0499, not corrected; reference-classifier AUC 0.8154 (95% interval 0.8152 to 0.8156). Oklahoma City is used only as a memory test: its outcome is recorded on 218,604 of 945,107 rows, so no bias or accuracy result is reported for it.
 
