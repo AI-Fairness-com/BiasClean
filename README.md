@@ -1,8 +1,8 @@
-#  🧹  BiasClean Toolkit v3.11.9
+#  🧹  BiasClean Toolkit v3.11.11
 
 [![GitHub Repository](https://img.shields.io/badge/GitHub-AI--Fairness--com%2FBiasClean-blue)](https://github.com/AI-Fairness-com/BiasClean)
 ![Python](https://img.shields.io/badge/python-3.9-green)
-![Version](https://img.shields.io/badge/Version-3.11.9-blue)
+![Version](https://img.shields.io/badge/Version-3.11.11-blue)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
 BiasClean audits a tabular dataset with a two-valued outcome for differences in outcome rates between groups of up to seven protected features, gives a traffic-light recommendation, and, where the audit allows it, adds one weight per row so that the groups' outcome rates move towards the overall rate in the weighted data. Every original row is kept. Each run also measures what the correction costs in predictive accuracy.
@@ -106,7 +106,7 @@ results = quick_audit("your_data.csv", domain="justice", target="outcome")
 **Docker.** The image runs the interactive pipeline. Mount your data and the output folder:
 
 ```bash
-docker build -t biasclean:3.11.9 .
+docker build -t biasclean:3.11.11 .
 docker run -it --rm \
   -v "/path/to/your/data:/app/data" \
   -v "/path/to/output/biasclean_results:/app/biasclean_results" \
@@ -200,7 +200,7 @@ Software: Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ## Citation
 
-Tavakoli, H. (2026). BiasClean Toolkit (v3.11.9). AI Fairness CIO. https://github.com/AI-Fairness-com/BiasClean
+Tavakoli, H. (2026). BiasClean Toolkit (v3.11.11). AI Fairness CIO. https://github.com/AI-Fairness-com/BiasClean
 
 ```bibtex
 @software{BiasClean2026,
@@ -208,7 +208,7 @@ Tavakoli, H. (2026). BiasClean Toolkit (v3.11.9). AI Fairness CIO. https://githu
   title   = {BiasClean Toolkit},
   year    = {2026},
   url     = {https://github.com/AI-Fairness-com/BiasClean},
-  version = {3.11.9}
+  version = {3.11.11}
 }
 ```
 
