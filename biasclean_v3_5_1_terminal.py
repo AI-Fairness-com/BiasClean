@@ -2204,7 +2204,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.11"
+__version__ = "3.11.12"
 
 # ============================================================================
 
