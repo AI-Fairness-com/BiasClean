@@ -129,9 +129,9 @@ The weights come from the BiasClean v2.0 Methodology Appendix (UK edition, inter
 | Business | 0.25 | 0.15 | 0.15 | 0.10 | 0.05 | 0.10 | 0.20 |
 | Governance | 0.25 | 0.15 | 0.15 | 0.05 | 0.10 | 0.10 | 0.20 |
 
-## Validation status (v3.11.9)
+## Validation status (v3.11.12)
 
-Twelve real datasets, run with the batch runner in `audit_first` mode on macOS (Python 3.9.6) and in Docker. The two platforms give the same mappings, groups and decisions, and agree within 1e-4 on every number apart from eight effective-sample-size values on ACS (up to 4.1e-4) and the solvers' iteration counts. Scores are composite disparity before and after correction; AUC is the reference classifier's, original to corrected, with the 95% interval of the difference.
+Twelve real datasets, run with the batch runner in `audit_first` mode on macOS (Python 3.9.6) and in Docker. The two platforms give the same mappings, groups and decisions, and agree within 1e-4 (relative to the value's size above 1, and a percentage as the rate it stands for) on every number apart from the solvers' iteration counts. Scores are composite disparity before and after correction; AUC is the reference classifier's, original to corrected, with the 95% interval of the difference.
 
 | Dataset | Domain | Rows | Light | Score before → after | AUC original → corrected (difference interval) |
 |---|---|---|---|---|---|
@@ -157,7 +157,7 @@ North Carolina traffic stops (Stanford Open Policing Project; 20,286,645 rows us
 ## Tests and reproducing the validation
 
 ```bash
-python3 -m unittest tests.test_rules -v      # 44 rule tests
+python3 -m unittest tests.test_rules -v      # 55 rule tests
 python3 validation/run_batch.py --label mybatch --keep-csv
 python3 validation/run_batch.py --compare FOLDER_A FOLDER_B --tolerance 1e-4
 ```
