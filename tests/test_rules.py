@@ -1516,5 +1516,72 @@ class R25_DeliveryCheck(unittest.TestCase):
             self.assertTrue(np.allclose(w, 1.0))
 
 
+# ---------------------------------------------------------------------------
+# R26  Tied lowest groups after correction are named by rule (D20)
+# ---------------------------------------------------------------------------
+
+class R26_TiedLowestGroups(unittest.TestCase):
+    """R26 (D20): groups whose final rate is within 1e-5 (the R4 solver's
+    precision on rates) of the lowest are tied, as in R13. The reversal
+    check names the first tied group by name as disadvantaged_after, lists
+    all of them in disadvantaged_after_tied, and applies rule (a) if any
+    tied group started at or above the overall rate. The result then
+    cannot depend on which tied group the arithmetic puts lowest.
+    Called directly (approved exception, as R5c): a tie that straddles the
+    overall rate needs a final state that joint correction does not make
+    on demand. Communities and Crime in Legacy mode showed the label
+    changing between the Mac ('42') and Docker ('55')."""
+
+    @staticmethod
+    def _case(a_final, b_final):
+        """A (n 500) starts at 0.60, above the overall rate 0.45; B (n 500)
+        starts at 0.30, below it; C (n 1000) is at 0.45. After correction
+        the rows carry weights that give A and B the final rates given;
+        C keeps 0.45."""
+        before = _groups_df([("A", 500, .60), ("B", 500, .30), ("C", 1000, .45)],
+                            "age_cat", 26)
+        after = before.copy()
+        w = np.ones(len(before))
+        for g, r1 in (("A", a_final), ("B", b_final)):
+            m = (before["age_cat"] == g).values
+            pos = m & (before["is_recid"] == 1).values
+            k, n = int(pos.sum()), int(m.sum())
+            w[pos] = r1 * (n - k) / (k * (1 - r1))
+        after["sample_weight"] = w
+        return before, after
+
+    def _check(self, a_final, b_final):
+        before, after = self._case(a_final, b_final)
+        engine = bc.BiasCleanEngine(bc.DOMAIN_CONFIGS["justice"]["weights"])
+        return engine._detect_reversal(before, after, "age_cat", "is_recid",
+                                       corrected_groups=[], threshold=0.004)
+
+    def test_R26a_decision_does_not_depend_on_which_tied_group_is_lowest(self):
+        low = 0.445
+        for label, a, b in (("A lowest by 1e-9", low, low + 1e-9),
+                            ("B lowest by 1e-9", low + 1e-9, low)):
+            with self.subTest(label):
+                check = self._check(a, b)
+                self.assertTrue(bool(check and check.get("reversed")),
+                                "A started above the overall rate and ends tied for "
+                                "lowest, 0.005 below it: %s" % check)
+
+    def test_R26b_label_is_first_tied_group_by_name_and_all_are_listed(self):
+        low = 0.445
+        for label, a, b in (("A lowest by 1e-9", low, low + 1e-9),
+                            ("B lowest by 1e-9", low + 1e-9, low)):
+            with self.subTest(label):
+                check = self._check(a, b) or {}
+                self.assertEqual(check.get("disadvantaged_after"), "A")
+                self.assertEqual(check.get("disadvantaged_after_tied"), ["A", "B"])
+
+    def test_R26c_a_group_outside_the_tie_is_not_listed(self):
+        check = self._check(0.445, 0.445 + 1e-3) or {}
+        with self.subTest("A alone is lowest"):
+            self.assertEqual(check.get("disadvantaged_after"), "A")
+        with self.subTest("tie list holds A only"):
+            self.assertEqual(check.get("disadvantaged_after_tied"), ["A"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
