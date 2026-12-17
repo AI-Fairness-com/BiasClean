@@ -5382,14 +5382,23 @@ class BiasCleanEngine:
                     if past > 1e-4:
                         problems.append({"kind": "corrected group ended past the overall rate",
                                          "group": g, "size": past})
-            lowest = min(r1, key=r1.get)
-            below = overall - r1[lowest]
-            if r0[lowest] >= overall and below > 0 and below >= thr:
+            # v3.11.12 (R26): groups within 1e-5 (the R4 solver's precision on
+            # rates, as in R13) of the lowest rate are tied. The label is the
+            # first tied group by name, and rule (a) applies if any tied group
+            # started at or above the overall rate, so the result does not
+            # depend on which of them the arithmetic puts lowest.
+            lowest_rate = min(r1.values())
+            tied = sorted(g for g, v in r1.items() if v - lowest_rate <= 1e-5)
+            lowest = tied[0]
+            below = overall - lowest_rate
+            from_above = [g for g in tied if r0[g] >= overall]
+            if from_above and below > 0 and below >= thr:
                 problems.append({"kind": "group that started at or above the overall rate ends lowest",
-                                 "group": lowest, "size": float(below)})
+                                 "group": from_above[0], "size": float(below)})
             return {
                 "disadvantaged_before": min(r0, key=r0.get),
                 "disadvantaged_after": lowest,
+                "disadvantaged_after_tied": tied,
                 "reversed": bool(problems),
                 "after_gap": float(max(r1.values()) - min(r1.values())),
                 "rule": "R5",
