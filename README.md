@@ -110,7 +110,7 @@ docker build -t biasclean:3.11.11 .
 docker run -it --rm \
   -v "/path/to/your/data:/app/data" \
   -v "/path/to/output/biasclean_results:/app/biasclean_results" \
-  biasclean:3.11.9
+  biasclean:3.11.11
 ```
 
 The web interface (`biasclean_server.py`, `templates/`) is not deployed; all validation runs locally.
@@ -135,8 +135,8 @@ Twelve real datasets, run with the batch runner in `audit_first` mode on macOS (
 
 | Dataset | Domain | Rows | Light | Score before → after | AUC original → corrected (difference interval) |
 |---|---|---|---|---|---|
-| COMPAS | Justice | 7,214 | YELLOW | 0.0797 → 0.0349 | 0.7048 → 0.7047 (−0.0023 to 0.0021) |
-| NIJ Recidivism | Justice | 25,835 | YELLOW | 0.0550 → 0.0246 | 0.7015 → 0.6910 (−0.0128 to −0.0083) |
+| COMPAS | Justice | 7,214 | YELLOW | 0.0797 → 0.0303 | 0.7048 → 0.7047 (−0.0022 to 0.0021) |
+| NIJ Recidivism | Justice | 25,835 | YELLOW | 0.0550 → 0.0223 | 0.7015 → 0.6907 (−0.0130 to −0.0085) |
 | Communities and Crime | Justice | 1,994 | RED | 0.3161, not corrected | 0.9154, original only |
 | HMDA (WA) | Finance | 180,056 | GREEN | 0.0244, not corrected | not measured (no eligible predictors) |
 | German Credit | Finance | 1,000 | GREEN | 0.0463, not corrected | 0.7845, original only |
@@ -144,7 +144,7 @@ Twelve real datasets, run with the batch runner in `audit_first` mode on macOS (
 | Diabetes 130-US | Health | 99,492 | GREEN | 0.0137, not corrected | not measured (no eligible predictors) |
 | Heart Disease | Health | 303 | RED | 0.0798, not corrected | 0.8966, original only |
 | Bar Pass | Education | 22,407 | GREEN | 0.0226, not corrected | 0.8764, original only |
-| OULAD studentInfo | Education | 32,593 | YELLOW | 0.0895 → 0.0133 | 0.6501 → 0.6498 (−0.0007 to 0.0002) |
+| OULAD studentInfo | Education | 32,593 | YELLOW | 0.0895 → 0.0119 | 0.6501 → 0.6499 (−0.0007 to 0.0003) |
 | Bank Marketing | Business | 45,211 | YELLOW | 0.0166, not corrected | 0.7655, original only |
 | ACS Public Coverage (WA) | Governance | 24,312 | YELLOW | 0.2766 → 0.0710 | 0.6638 → 0.6594 (−0.0070 to −0.0018) |
 
