@@ -19,7 +19,8 @@ Usage (from the repo folder, inside the venv):
 --tolerance applies the native-vs-Docker agreement rule (behaviour
 specification, Pathway step 6): text, whole-number and true/false values
 must be equal; decimals may differ by at most the tolerance (absolute, or
-relative to the value's size above 1); a delivered file must be identical
+relative to the value's size above 1; a name ending in _pct is a percentage,
+compared as the rate it stands for); a delivered file must be identical
 except its sample_weight column, whose values may differ by at most the
 tolerance (both batches run with --keep-csv). Without --tolerance every
 value must be equal, as before.
