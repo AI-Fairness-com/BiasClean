@@ -1,7 +1,7 @@
 # BiasClean™ Methodology: Safety, Security, and Evidence Base
 
 **AI Fairness CIO — Hamid Tavakoli**
-**Version documented: 3.11.11 · December 2026**
+**Version documented: 3.11.12 · December 2026**
 
 ---
 
@@ -9,7 +9,7 @@
 
 This document explains how BiasClean™ is designed to protect the people whose lives, jobs, income, liberty, and access to services may be shaped by decisions a dataset audited or de-biased with BiasClean goes on to inform. It is written for anyone who needs to trust that judgment before relying on it — deployers, auditors, affected communities, and regulators — not just engineers.
 
-Version 3.11 was rebuilt against a written behaviour specification: 21 rules (R1–R21), each removing a diagnosed defect, each with a test that failed on the version before its fix (R10, which sets the validation mode, needs none), and each checked on 12 real datasets in Audit-First and Legacy modes, natively and in Docker. Every mechanism below is described as v3.11.9 runs it. Examples from the earlier Phase 1 and Phase 2 reports are kept where they explain why a safeguard exists. Where a limitation exists, it is stated plainly rather than omitted — a safety document that only lists what works is not one a careful reader should trust.
+Version 3.11 was rebuilt against a written behaviour specification: 24 rules (R1–R21 and R24–R26), each removing a diagnosed defect, each with a test that failed on the version before its fix (R10, which sets the validation mode, needs none), and each checked on 12 real datasets in Audit-First and Legacy modes, natively and in Docker. Every mechanism below is described as v3.11.12 runs it. Examples from the earlier Phase 1 and Phase 2 reports are kept where they explain why a safeguard exists. Where a limitation exists, it is stated plainly rather than omitted — a safety document that only lists what works is not one a careful reader should trust.
 
 **What BiasClean corrects, and what it does not.** BiasClean equalises groups' outcome rates in the weighted data, not in a classifier's predictions. A model trained on the weighted data can still give groups unequal predicted rates, and can reverse their order: on the NIJ recidivism data the true rate falls from 0.720 (age 18–22) to 0.419 (48 or older), yet after reweighing a reference classifier predicted the older group's rate as the higher one. Any model trained on BiasClean's output must have its own predictions checked.
 
