@@ -4,8 +4,8 @@ title: "BiasClean Toolkit: Evidence-Based Bias Mitigation for UK Datasets"
 authors:
   - family-names: "Tavakoli"
     given-names: "Hamid"
-version: 3.11.10
-date-released: 2026-12-15
+version: 3.11.11
+date-released: 2026-12-17
 url: "https://github.com/AI-Fairness-com/BiasClean"
 repository-code: "https://github.com/AI-Fairness-com/BiasClean"
 keywords:
@@ -17,4 +17,4 @@ keywords:
   - "justice-domain"
   - "evidence-based"
 license: Apache-2.0
-abstract: "BiasClean Toolkit is a domain-aware pre-processing framework that audits a tabular dataset for differences in outcome rates between protected groups, gives a traffic-light recommendation, and, where the audit allows it, adds one weight per row so that the groups' outcome rates move towards the overall rate in the weighted data, not in a classifier's predictions. Every original row is kept, and each run measures the cost in predictive accuracy with a fixed reference classifier. Version 3.11.9 is validated on 12 real datasets across seven domains, in two modes, natively and in Docker."
+abstract: "BiasClean Toolkit is a domain-aware pre-processing framework that audits a tabular dataset for differences in outcome rates between protected groups, gives a traffic-light recommendation, and, where the audit allows it, adds one weight per row so that the groups' outcome rates move towards the overall rate in the weighted data, not in a classifier's predictions. Every original row is kept, and each run measures the cost in predictive accuracy with a fixed reference classifier. It is validated on 12 real datasets across seven domains, in two modes, natively and in Docker."
