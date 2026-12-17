@@ -26,10 +26,27 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.11
+Version: 3.11.12
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.11: 16 December 2026
+Date: January 2026 (first release); version 3.11.12: 17 December 2026
+
+Changelog (3.11.11 -> 3.11.12): R26, TIED LOWEST GROUPS ARE NAMED BY RULE
+(D20). The reversal check (R5) named the lowest group after correction
+with min(), so groups within the solver's precision of each other were
+separated by arithmetic noise. On Communities and Crime in Legacy mode
+three Region groups ended within 2e-8 of each other, and the label read
+'42' on the Mac and '55' in Docker. The same noise could change the
+decision: rule (a) asks whether the lowest group started at or above the
+overall rate, and a tie that mixes groups that started above and below it
+gave a different answer for each order (test R26a, failing on 3.11.11).
+R26: groups within 1e-5 (the R4 solver's precision on rates, as in R13) of
+the lowest rate are tied; disadvantaged_after is the first tied group by
+name; disadvantaged_after_tied lists them; rule (a) applies if any tied
+group started at or above the overall rate. Tests R26a-c. Batch: scores,
+decisions and corrected files on the 12 datasets are unchanged;
+audit_trail.json gains disadvantaged_after_tied, and the label changes
+where groups tie (Communities Legacy Region, COMPAS Ethnicity).
 
 Changelog (3.11.10 -> 3.11.11): R25, THE DELIVERY CHECK (THE REBUILT FUSE).
 The R5 fuse looked only at the features in the solve and at groups of 50
