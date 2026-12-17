@@ -4,6 +4,17 @@ All notable changes to the BiasClean Toolkit will be documented in this file. Th
 
 > **Note on this update:** versions 3.1.0 through 3.6.9 below were consolidated from the pipeline's own internal changelog (embedded in `biasclean_v3_5_1_terminal.py`) and from two internal validation reports — *Phase 1: Consolidation & Regression Testing* and *BiasClean External Validation in Justice Domain (Phase 2)* — both dated 2026-07-30. Exact release dates for the individual 3.1.x–3.5.x versions were not available at the time of that update; only year is shown. Versions 3.7.1 through 3.10.0 below were similarly consolidated from Phase 3 (independent benchmark vs. AIF360/Aequitas) and Phase 3.5 (fairness-hardening workstreams A/B/C) validation records. Version 3.10.1 documents Phase 4's first completed workstream (dependency pinning), 3.10.2 documents the second (Dockerfile/reproducible environment), 3.10.3 documents the third (structured logging), and 3.10.4 documents the fourth and final (malformed-input handling). If you have the original dates, they should be added here. Versions 3.10.1 to 3.10.4 were issued twice: the entries below describe Phase 4's workstreams, while the pipeline's own header uses the same four numbers for Phase 5 fixes (3.10.1 removed target-column auto-detection; 3.10.2 matched camelCase and PascalCase column names; 3.10.3 added Finance-only SocioeconomicStatus keywords; 3.10.4 used the p-value to rank candidate columns). Both histories are kept as issued; nothing is renumbered.
 
+## [3.11.12] - 2026-12-17 (behaviour specification, step 6)
+
+### 🔧 Fixed
+- R26 (D20): tied lowest groups are named by rule. The reversal check named the lowest group after correction with `min()`, so groups within the solver's precision of each other were separated by arithmetic noise. On Communities and Crime in Legacy mode three Region groups ended within 2e-8 of each other, and `disadvantaged_after` read '42' on the Mac and '55' in Docker. The same noise could change the decision: rule (a) asks whether the lowest group started at or above the overall rate, so a tie that mixes groups that started above and below it gave a different answer for each order (test R26a failed on 3.11.11). Groups within 1e-5 (the R4 solver's precision on rates, as in R13) of the lowest rate are now tied; `disadvantaged_after` is the first tied group by name, `disadvantaged_after_tied` lists them, and rule (a) applies if any tied group started at or above the overall rate. Tests R26a–c.
+
+### 🔧 Changed
+- `validation/run_batch.py` 1.3.0: agreement rule 3. A value whose name ends in `_pct` is a percentage and is compared as the rate it stands for (divided by 100), so the tolerance means the same for 5.41 per cent as for 0.0541. The 3.11.11 native-vs-Docker check had reported COMPAS `worst_group_improvement_pct` (5.40979 against 5.41040) beyond 1e-4; as a rate it is 6e-6, inside the solver's precision. Tests in `tests/test_rules.py`.
+
+### ✅ Validation
+- On the 12 batch datasets, both modes, 3.11.12 gives the same scores, decisions and corrected files as 3.11.11 (the same SHA-256 on each platform). `audit_trail.json` gains `disadvantaged_after_tied`, and the label changes where groups tie (Communities Legacy Region, COMPAS Ethnicity). The Mac and Docker agree within 1e-4 on every number apart from the solvers' iteration counts. The delivery check passed in all 24 runs. 55 rule tests pass on the Mac.
+
 ## [3.11.11] - 2026-12-16 (behaviour specification, step 6)
 
 ### 🔧 Fixed
