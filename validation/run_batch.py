@@ -45,7 +45,7 @@ import time
 import traceback
 from datetime import datetime
 
-RUNNER_VERSION = "1.2.0"  # 1.2.0: --tolerance, column-wise file compare; 1.1.0: R11 predictors and AUC columns
+RUNNER_VERSION = "1.3.0"  # 1.3.0: a _pct value is compared as a rate; 1.2.0: --tolerance, column-wise file compare; 1.1.0: R11 predictors and AUC columns
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.dirname(HERE)
@@ -421,6 +421,11 @@ def _within(a, b, tol):
     return d <= tol * max(1.0, abs(float(a)), abs(float(b))), d
 
 
+def _is_percentage(path):
+    """True when a segment of the audit-trail path ends in _pct."""
+    return any(seg.endswith("_pct") for seg in path.replace("[", ".").split("."))
+
+
 def _note_max(stats, where, d):
     if stats is not None and d > stats.get("max_diff", 0.0):
         stats["max_diff"], stats["max_where"] = d, where
@@ -446,7 +451,15 @@ def _diff(a, b, path, out, limit, tol=0.0, stats=None):
         return
     elif (tol and _is_number(a) and _is_number(b)
           and (isinstance(a, float) or isinstance(b, float))):
-        ok, d = _within(a, b, tol)
+        if _is_percentage(path):
+            # Agreement rule 3 (runner 1.3.0): a percentage is compared as
+            # the rate it stands for, so the tolerance means the same for
+            # 5.41 per cent as for 0.0541; the difference is reported in
+            # the field's own units.
+            ok, d = _within(float(a) / 100.0, float(b) / 100.0, tol)
+            d *= 100.0
+        else:
+            ok, d = _within(a, b, tol)
         if ok:
             _note_max(stats, path, d)
         else:
