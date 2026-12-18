@@ -4,6 +4,15 @@ All notable changes to the BiasClean Toolkit will be documented in this file. Th
 
 > **Note on this update:** versions 3.1.0 through 3.6.9 below were consolidated from the pipeline's own internal changelog (embedded in `biasclean_v3_5_1_terminal.py`) and from two internal validation reports — *Phase 1: Consolidation & Regression Testing* and *BiasClean External Validation in Justice Domain (Phase 2)* — both dated 2026-07-30. Exact release dates for the individual 3.1.x–3.5.x versions were not available at the time of that update; only year is shown. Versions 3.7.1 through 3.10.0 below were similarly consolidated from Phase 3 (independent benchmark vs. AIF360/Aequitas) and Phase 3.5 (fairness-hardening workstreams A/B/C) validation records. Version 3.10.1 documents Phase 4's first completed workstream (dependency pinning), 3.10.2 documents the second (Dockerfile/reproducible environment), 3.10.3 documents the third (structured logging), and 3.10.4 documents the fourth and final (malformed-input handling). If you have the original dates, they should be added here. Versions 3.10.1 to 3.10.4 were issued twice: the entries below describe Phase 4's workstreams, while the pipeline's own header uses the same four numbers for Phase 5 fixes (3.10.1 removed target-column auto-detection; 3.10.2 matched camelCase and PascalCase column names; 3.10.3 added Finance-only SocioeconomicStatus keywords; 3.10.4 used the p-value to rank candidate columns). Both histories are kept as issued; nothing is renumbered.
 
+## [3.11.12+validation.1] - 2026-12-18 (paper release; pipeline unchanged)
+
+### ✨ Added
+- `validation/bias_curve.py` (test A: bias-size curve), `validation/decline_removal.py` (test B: decline on evidence removed in the test only), `validation/phase3_joint.py` and `validation/control_joint.py` (test C: joint Kamiran-Calders reweighing), `validation/outcome_coding.py` (test D: outcome-coding swap and an Aequitas-only measure). First uploaded in commit fd5c111.
+- `validation/results/v3.11.12/`: every result behind the TTS paper and its supplementary tables S1-S6, re-run on 3.11.12 on macOS, with a README.
+
+### ✅ Validation
+- The pipeline file is unchanged (SHA-256 610ba52f...). On 3.11.12 the known-answer, fault-injection, control, benchmark and batch runs reproduce the values first obtained on 3.11.10 and 3.11.11. Tests A to C give the same decisions on macOS and Linux.
+
 ## [3.11.12] - 2026-12-17 (behaviour specification, step 6)
 
 ### 🔧 Fixed
