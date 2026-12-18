@@ -1,0 +1,63 @@
+{
+  "benchmark_version": "1.1.0-joint",
+  "stage": "predict",
+  "label": "jointC",
+  "started": "2026-12-18T14:46:12",
+  "python": "3.9.6",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "packages": {
+    "pandas": "2.3.3",
+    "numpy": "2.0.2",
+    "scipy": "1.13.1",
+    "scikit-learn": "1.6.1",
+    "matplotlib": "3.9.4",
+    "seaborn": "0.13.2",
+    "xhtml2pdf": "0.2.17",
+    "reportlab": "4.5.1",
+    "aif360": "0.6.1"
+  },
+  "pipeline": {
+    "path": "/Volumes/Storge/APIs/BiasClean_git/biasclean_v3_5_1_terminal.py",
+    "sha256": "610ba52fe14be000c1c4aabb5f1eb427bda524a3095721a63ab0f1ca9fe90cc8",
+    "git_commit": "fd5c111a9fa305a67595b81a5fe2448bdf264e86"
+  },
+  "benchmark_sha256": "1a967c07955dc30d78c97d4d6849ba0a6e91ceba592c391f51c916c8a246204f",
+  "settings_file": "/Volumes/Storge/APIs/BiasClean_git/validation/datasets.json",
+  "settings_sha256": "ad04f4cb8004914a1e1df1928118359011e4a23f8106aeca81f5caa38b635fc6",
+  "data_root": "/Volumes/Storge/APIs/BiasClean_git/data/real_datasets",
+  "mode": "audit_first",
+  "test_datasets": [
+    "compas",
+    "nij",
+    "studentinfo",
+    "acs"
+  ],
+  "datasets": [
+    {
+      "id": "compas",
+      "file": "Justice_Real Datasets/compas_dataset.csv",
+      "sha256": "ce1988cb3ddc5f59e03e145e283b5f0a0a593cefe95b9fd76e025a5d34cbd3b0",
+      "status": "ok"
+    },
+    {
+      "id": "nij",
+      "file": "Justice_Real Datasets/nij-challenge2021_full_dataset.csv",
+      "sha256": "2df247209bea3ad2d861ef1624461ef73b5b792f01593da0b6f18e3de1b72f5c",
+      "status": "ok"
+    },
+    {
+      "id": "studentinfo",
+      "file": "Education_Real Datasets/studentInfo_binary.csv",
+      "sha256": "0d94e5fda7f0ef489f376b89367a9debeb323bb0c6222d7a4d143019ab9626a8",
+      "status": "ok"
+    },
+    {
+      "id": "acs",
+      "file": "Governance_Real Datasets/acs_public_coverage_wa_2018_renamed.csv",
+      "sha256": "a8a0a3655c66631542d393bfa7e59aab39180577d7e26b8173bbad2f4e12b1f7",
+      "status": "ok"
+    }
+  ],
+  "finished": "2026-12-18T14:47:18"
+}

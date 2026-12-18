@@ -1,0 +1,101 @@
+{
+  "d_version": "1.0.0",
+  "rows": [
+    {
+      "dataset": "acs",
+      "composite_orig": 0.2766068397910083,
+      "decision_orig": "corrected",
+      "composite_flipped": 0.13480056807629837,
+      "decision_flipped": "corrected",
+      "changed": false
+    },
+    {
+      "dataset": "bank",
+      "composite_orig": 0.016573250058463374,
+      "decision_orig": "declined",
+      "composite_flipped": 0.0021956795641303747,
+      "decision_flipped": "declined",
+      "changed": false
+    },
+    {
+      "dataset": "barpass",
+      "composite_orig": 0.02260315281686446,
+      "decision_orig": "declined",
+      "composite_flipped": 0.23903260284176134,
+      "decision_flipped": "corrected",
+      "changed": true
+    },
+    {
+      "dataset": "communities",
+      "composite_orig": 0.31613255828171727,
+      "decision_orig": "blocked",
+      "composite_flipped": 0.3136060243493958,
+      "decision_flipped": "blocked",
+      "changed": false
+    },
+    {
+      "dataset": "compas",
+      "composite_orig": 0.07967690960057625,
+      "decision_orig": "corrected",
+      "composite_flipped": 0.07388686968303505,
+      "decision_flipped": "corrected",
+      "changed": false
+    },
+    {
+      "dataset": "diabetes",
+      "composite_orig": 0.013744948410266588,
+      "decision_orig": "declined",
+      "composite_flipped": 0.0017381353531273555,
+      "decision_flipped": "declined",
+      "changed": false
+    },
+    {
+      "dataset": "german",
+      "composite_orig": 0.04625166888643739,
+      "decision_orig": "declined",
+      "composite_flipped": 0.10792056073502058,
+      "decision_flipped": "corrected",
+      "changed": true
+    },
+    {
+      "dataset": "heart",
+      "composite_orig": 0.0797738661047359,
+      "decision_orig": "blocked",
+      "composite_flipped": 0.06761321578389201,
+      "decision_flipped": "blocked",
+      "changed": false
+    },
+    {
+      "dataset": "hmda",
+      "composite_orig": 0.02441734650454569,
+      "decision_orig": "declined",
+      "composite_flipped": 0.10251309614991283,
+      "decision_flipped": "corrected",
+      "changed": true
+    },
+    {
+      "dataset": "nij",
+      "composite_orig": 0.05501367490052938,
+      "decision_orig": "corrected",
+      "composite_flipped": 0.07500903949478455,
+      "decision_flipped": "corrected",
+      "changed": false
+    },
+    {
+      "dataset": "openintro",
+      "composite_orig": 0.04825347522992994,
+      "decision_orig": "declined",
+      "composite_flipped": 0.0042240648258447065,
+      "decision_flipped": "declined",
+      "changed": false
+    },
+    {
+      "dataset": "studentinfo",
+      "composite_orig": 0.08951581519787204,
+      "decision_orig": "corrected",
+      "composite_flipped": 0.08003259047066834,
+      "decision_flipped": "corrected",
+      "changed": false
+    }
+  ]
+}

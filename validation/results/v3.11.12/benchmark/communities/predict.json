@@ -1,0 +1,510 @@
+{
+  "benchmark_version": "1.0.0",
+  "dataset": "communities",
+  "mode": "audit_first",
+  "pipeline_version": "3.11.12",
+  "aif360_version": "0.6.1",
+  "rows_used": 1994,
+  "target": "HighCrime",
+  "predictors": [
+    "population",
+    "householdsize",
+    "agePct12t21",
+    "agePct12t29",
+    "agePct16t24",
+    "agePct65up",
+    "numbUrban",
+    "pctUrban",
+    "pctWWage",
+    "pctWFarmSelf",
+    "pctWInvInc",
+    "pctWSocSec",
+    "pctWPubAsst",
+    "pctWRetire",
+    "medFamInc",
+    "perCapInc",
+    "NumUnderPov",
+    "PctPopUnderPov",
+    "PctLess9thGrade",
+    "PctNotHSGrad",
+    "PctBSorMore",
+    "PctUnemployed",
+    "PctEmploy",
+    "PctEmplManu",
+    "PctEmplProfServ",
+    "PctOccupManu",
+    "PctOccupMgmtProf",
+    "MalePctDivorce",
+    "MalePctNevMarr",
+    "FemalePctDiv",
+    "TotalPctDiv",
+    "PersPerFam",
+    "PctFam2Par",
+    "PctKids2Par",
+    "PctYoungKids2Par",
+    "PctTeen2Par",
+    "PctWorkMomYoungKids",
+    "PctWorkMom",
+    "NumIlleg",
+    "PctIlleg",
+    "NumImmig",
+    "PctImmigRecent",
+    "PctImmigRec5",
+    "PctImmigRec8",
+    "PctImmigRec10",
+    "PctRecentImmig",
+    "PctRecImmig5",
+    "PctRecImmig8",
+    "PctRecImmig10",
+    "PctSpeakEnglOnly",
+    "PctNotSpeakEnglWell",
+    "PctLargHouseFam",
+    "PctLargHouseOccup",
+    "PersPerOccupHous",
+    "PersPerOwnOccHous",
+    "PersPerRentOccHous",
+    "PctPersOwnOccup",
+    "PctPersDenseHous",
+    "PctHousLess3BR",
+    "MedNumBR",
+    "HousVacant",
+    "PctHousOccup",
+    "PctHousOwnOcc",
+    "PctVacantBoarded",
+    "PctVacMore6Mos",
+    "MedYrHousBuilt",
+    "PctHousNoPhone",
+    "PctWOFullPlumb",
+    "OwnOccLowQuart",
+    "OwnOccMedVal",
+    "OwnOccHiQuart",
+    "RentLowQ",
+    "RentMedian",
+    "RentHighQ",
+    "MedRent",
+    "MedRentPctHousInc",
+    "MedOwnCostPctInc",
+    "MedOwnCostPctIncNoMtg",
+    "NumInShelters",
+    "NumStreet",
+    "PctForeignBorn",
+    "PctBornSameState",
+    "PctSameHouse85",
+    "PctSameCity85",
+    "PctSameState85",
+    "LandArea",
+    "PopDens",
+    "PctUsePubTrans",
+    "LemasPctOfficDrugUn"
+  ],
+  "features": {
+    "Region": "state",
+    "SocioeconomicStatus": "medIncome",
+    "Ethnicity": "MajorityRace"
+  },
+  "corrected_features": [],
+  "biasclean_status": "not corrected",
+  "checks": {
+    "baseline_auc_equals_audit_trail": true,
+    "baseline_identical_in_every_aif360_run": true
+  },
+  "arms": {
+    "baseline": {
+      "status": "measured",
+      "auc": {
+        "mean": 0.915384895986036,
+        "se": 0.006130014553538293,
+        "ci_low": 0.9033702882363945,
+        "ci_high": 0.9273995037356775,
+        "by_fold": [
+          0.8968592964824121,
+          0.9293969849246231,
+          0.9335175879396984,
+          0.9133122267450627,
+          0.9038383838383838
+        ]
+      }
+    },
+    "biasclean": {
+      "status": "no weights delivered: not corrected",
+      "auc": {
+        "mean": 0.915384895986036,
+        "se": 0.006130014553538293,
+        "ci_low": 0.9033702882363945,
+        "ci_high": 0.9273995037356775,
+        "by_fold": [
+          0.8968592964824121,
+          0.9293969849246231,
+          0.9335175879396984,
+          0.9133122267450627,
+          0.9038383838383838
+        ]
+      }
+    },
+    "aif360": {
+      "Region": {
+        "folds": [
+          {
+            "fold": 1,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 264,
+            "solver_message_original": null,
+            "threshold_original": 0.45856132929086557,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.4978056426332288,
+              "max": 6.193730407523511,
+              "effective_n": 1118.5750508219633
+            },
+            "iterations_corrected": 279,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4624158142624788
+          },
+          {
+            "fold": 2,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 257,
+            "solver_message_original": null,
+            "threshold_original": 0.4636569173270145,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.4978056426332288,
+              "max": 6.471473354231975,
+              "effective_n": 1099.0929442820757
+            },
+            "iterations_corrected": 288,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4741017764060218
+          },
+          {
+            "fold": 3,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 259,
+            "solver_message_original": null,
+            "threshold_original": 0.45892259686516457,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.49780564263322885,
+              "max": 8.788401253918495,
+              "effective_n": 1108.1931001153835
+            },
+            "iterations_corrected": 281,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4724748969528715
+          },
+          {
+            "fold": 4,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 254,
+            "solver_message_original": null,
+            "threshold_original": 0.45062758084903515,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.4984326018808777,
+              "max": 6.47962382445141,
+              "effective_n": 1129.85845771901
+            },
+            "iterations_corrected": 265,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.46572485376961614
+          },
+          {
+            "fold": 5,
+            "rows_train": 1596,
+            "rows_test": 398,
+            "iterations_original": 249,
+            "solver_message_original": null,
+            "threshold_original": 0.47685092176769767,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.4981203007518797,
+              "max": 6.4755639097744355,
+              "effective_n": 1150.299833723497
+            },
+            "iterations_corrected": 267,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4738308107919382
+          }
+        ],
+        "status": "measured",
+        "auc": {
+          "mean": 0.8959367197563777,
+          "se": 0.006902221714169901,
+          "ci_low": 0.8824086137832944,
+          "ci_high": 0.909464825729461,
+          "by_fold": [
+            0.8698241206030151,
+            0.9199748743718592,
+            0.9137688442211057,
+            0.8778581838283331,
+            0.8982575757575758
+          ]
+        },
+        "auc_difference": {
+          "mean": -0.01944817622965824,
+          "se": 0.0031547930402428537,
+          "ci_low": -0.025631456967211856,
+          "ci_high": -0.013264895492104627,
+          "by_fold": [
+            -0.027035175879397078,
+            -0.009422110552763874,
+            -0.0197487437185927,
+            -0.0354540429167296,
+            -0.005580808080807964
+          ]
+        }
+      },
+      "SocioeconomicStatus": {
+        "folds": [
+          {
+            "fold": 1,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 264,
+            "solver_message_original": null,
+            "threshold_original": 0.45856132929086557,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.5955510007234145,
+              "max": 3.1756566857637014,
+              "effective_n": 1230.8021543620157
+            },
+            "iterations_corrected": 281,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4368353901272448
+          },
+          {
+            "fold": 2,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 257,
+            "solver_message_original": null,
+            "threshold_original": 0.4636569173270145,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.6134399428594103,
+              "max": 2.7450425436632333,
+              "effective_n": 1283.7109990717663
+            },
+            "iterations_corrected": 292,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4503621700283728
+          },
+          {
+            "fold": 3,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 259,
+            "solver_message_original": null,
+            "threshold_original": 0.45892259686516457,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.6050904489373329,
+              "max": 2.9273943760819727,
+              "effective_n": 1257.0747975490995
+            },
+            "iterations_corrected": 302,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4344882127904118
+          },
+          {
+            "fold": 4,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 254,
+            "solver_message_original": null,
+            "threshold_original": 0.45062758084903515,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.6065107306486617,
+              "max": 2.8806472432233083,
+              "effective_n": 1259.3741362724982
+            },
+            "iterations_corrected": 287,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4220431675985826
+          },
+          {
+            "fold": 5,
+            "rows_train": 1596,
+            "rows_test": 398,
+            "iterations_original": 249,
+            "solver_message_original": null,
+            "threshold_original": 0.47685092176769767,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.6038240131578948,
+              "max": 2.9504048582995948,
+              "effective_n": 1256.4983918740243
+            },
+            "iterations_corrected": 276,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.4495196399251604
+          }
+        ],
+        "status": "measured",
+        "auc": {
+          "mean": 0.8943791649084156,
+          "se": 0.007015037633006285,
+          "ci_low": 0.8806299437975302,
+          "ci_high": 0.908128386019301,
+          "by_fold": [
+            0.8872110552763818,
+            0.9107035175879398,
+            0.904572864321608,
+            0.8910498014975627,
+            0.878358585858586
+          ]
+        },
+        "auc_difference": {
+          "mean": -0.021005731077620382,
+          "se": 0.003171420894265347,
+          "ci_low": -0.027221601810198275,
+          "ci_high": -0.014789860345042491,
+          "by_fold": [
+            -0.009648241206030361,
+            -0.01869346733668331,
+            -0.028944723618090418,
+            -0.022262425247499995,
+            -0.025479797979797825
+          ]
+        }
+      },
+      "Ethnicity": {
+        "folds": [
+          {
+            "fold": 1,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 264,
+            "solver_message_original": null,
+            "threshold_original": 0.45856132929086557,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.5274369308852067,
+              "max": 8.939059561128527,
+              "effective_n": 1025.7581724246704
+            },
+            "iterations_corrected": 300,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.49156004396820013
+          },
+          {
+            "fold": 2,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 257,
+            "solver_message_original": null,
+            "threshold_original": 0.4636569173270145,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.5278744398392629,
+              "max": 8.816300940438872,
+              "effective_n": 1063.9381846212355
+            },
+            "iterations_corrected": 304,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.48988188344862277
+          },
+          {
+            "fold": 3,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 259,
+            "solver_message_original": null,
+            "threshold_original": 0.45892259686516457,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.5212317905218514,
+              "max": 11.173824451410658,
+              "effective_n": 962.6915466958197
+            },
+            "iterations_corrected": 303,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.49917167501367
+          },
+          {
+            "fold": 4,
+            "rows_train": 1595,
+            "rows_test": 399,
+            "iterations_original": 254,
+            "solver_message_original": null,
+            "threshold_original": 0.45062758084903515,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.5324166429182102,
+              "max": 7.857889237199582,
+              "effective_n": 1049.0911002006903
+            },
+            "iterations_corrected": 272,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.48720018379706903
+          },
+          {
+            "fold": 5,
+            "rows_train": 1596,
+            "rows_test": 398,
+            "iterations_original": 249,
+            "solver_message_original": null,
+            "threshold_original": 0.47685092176769767,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.5252904989747095,
+              "max": 9.703007518796992,
+              "effective_n": 961.8260351872268
+            },
+            "iterations_corrected": 298,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.5026011194815407
+          }
+        ],
+        "status": "measured",
+        "auc": {
+          "mean": 0.9011885336274821,
+          "se": 0.0067091724152891965,
+          "ci_low": 0.8880387973274456,
+          "ci_high": 0.9143382699275185,
+          "by_fold": [
+            0.878467336683417,
+            0.9165577889447235,
+            0.919321608040201,
+            0.8929343183074526,
+            0.8986616161616162
+          ]
+        },
+        "auc_difference": {
+          "mean": -0.01419636235855395,
+          "se": 0.0025330650273640187,
+          "ci_low": -0.01916107858268539,
+          "ci_high": -0.009231646134422506,
+          "by_fold": [
+            -0.018391959798995106,
+            -0.012839195979899576,
+            -0.01419597989949739,
+            -0.020377908437610115,
+            -0.0051767676767675574
+          ]
+        }
+      }
+    }
+  }
+}

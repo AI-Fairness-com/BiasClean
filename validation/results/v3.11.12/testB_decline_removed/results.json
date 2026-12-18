@@ -1,0 +1,24 @@
+{
+  "b_version": "1.0.0",
+  "ka_version": "1.1.0",
+  "pipeline_sha256": "610ba52fe14be000c1c4aabb5f1eb427bda524a3095721a63ab0f1ca9fe90cc8",
+  "script_sha256": "dd11b7637cacde57491870510a3ee5ac9001e02770e0b110317f5929be318534",
+  "runs_ok": 100,
+  "runs_failed": [],
+  "seeds_corrected": 1,
+  "corrected_ci": [
+    0.0017674320641406505,
+    0.054486196178705315
+  ],
+  "corrected_features_count": {
+    "Ethnicity": 1
+  },
+  "auc_difference_mean": 0.0,
+  "auc_difference_ci95_bootstrap": [
+    0.0,
+    0.0
+  ],
+  "verdict": "not shown",
+  "uncorrected_max_move_max": 0.006680631499379142,
+  "crossing_breach_seeds": []
+}

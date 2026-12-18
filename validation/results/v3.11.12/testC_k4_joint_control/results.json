@@ -1,0 +1,1211 @@
+{
+  "summary": {
+    "seeds_with_crossing": 100,
+    "wilson95": [
+      0.9630065017930143,
+      1.0
+    ],
+    "asian_final_median": 0.2524934410518116,
+    "asian_initial_median": 0.20105472470781274,
+    "max_movement_median": 0.05232030490202999,
+    "zero_positive_cells_median": 4.0,
+    "script_sha256": "f8aad79b07a02c992b47dde061c9fde2fee49c4b63f76d420b683cc7094f51ed"
+  },
+  "runs": [
+    {
+      "seed": 1,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4103->0.3881",
+        "Age=18-25 0.4077->0.3846"
+      ],
+      "asian_initial": 0.2096128170894526,
+      "asian_final": 0.25962588266974523,
+      "max_movement": 0.05001306558029264,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 2,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4056->0.3740",
+        "Age=26-45 0.3983->0.3750"
+      ],
+      "asian_initial": 0.18045112781954886,
+      "asian_final": 0.23381868676849832,
+      "max_movement": 0.053367558948949456,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 3,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4242->0.4001",
+        "Age=26-45 0.4244->0.4014"
+      ],
+      "asian_initial": 0.20657894736842106,
+      "asian_final": 0.2671995033032791,
+      "max_movement": 0.06062055593485802,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 4,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4167->0.3882",
+        "Age=26-45 0.4162->0.3903"
+      ],
+      "asian_initial": 0.20496083550913838,
+      "asian_final": 0.2599359381669713,
+      "max_movement": 0.054975102657832925,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 5,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3997->0.3794",
+        "Age=26-45 0.4039->0.3804"
+      ],
+      "asian_initial": 0.1991869918699187,
+      "asian_final": 0.2510216058189806,
+      "max_movement": 0.051834613949061886,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 6,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4139->0.3855",
+        "Age=26-45 0.4078->0.3865"
+      ],
+      "asian_initial": 0.205607476635514,
+      "asian_final": 0.26594492929802627,
+      "max_movement": 0.06033745266251225,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 7,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4207->0.3909"
+      ],
+      "asian_initial": 0.2160737812911726,
+      "asian_final": 0.26263818582162396,
+      "max_movement": 0.04751056910569107,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 8,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4109->0.3833",
+        "Age=26-45 0.4105->0.3852"
+      ],
+      "asian_initial": 0.19094766619519093,
+      "asian_final": 0.24784695963526632,
+      "max_movement": 0.05689929344007538,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 9,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4147->0.3933",
+        "Age=26-45 0.4087->0.3924"
+      ],
+      "asian_initial": 0.22054794520547946,
+      "asian_final": 0.26349021994879324,
+      "max_movement": 0.042942274743313774,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 10,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4150->0.3844",
+        "Age=26-45 0.4086->0.3862"
+      ],
+      "asian_initial": 0.19401041666666666,
+      "asian_final": 0.2498555509698721,
+      "max_movement": 0.05584513430320545,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 11,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4024->0.3790",
+        "Age=26-45 0.4059->0.3792"
+      ],
+      "asian_initial": 0.18053596614950634,
+      "asian_final": 0.24630981317780642,
+      "max_movement": 0.06577384702830008,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 12,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4288->0.3928",
+        "Age=26-45 0.4132->0.3913"
+      ],
+      "asian_initial": 0.20887728459530025,
+      "asian_final": 0.2603515433210042,
+      "max_movement": 0.051474258725703936,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 13,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4057->0.3806",
+        "Age=26-45 0.4084->0.3822"
+      ],
+      "asian_initial": 0.16688567674113008,
+      "asian_final": 0.24036814868814382,
+      "max_movement": 0.07348247194701374,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 14,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3928->0.3740",
+        "Age=26-45 0.3943->0.3737"
+      ],
+      "asian_initial": 0.19579500657030224,
+      "asian_final": 0.2407425907863638,
+      "max_movement": 0.04494758421606157,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 15,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4242->0.4047"
+      ],
+      "asian_initial": 0.22666666666666666,
+      "asian_final": 0.2682308180088776,
+      "max_movement": 0.04156415134221095,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 16,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3983->0.3794",
+        "Age=26-45 0.4059->0.3798"
+      ],
+      "asian_initial": 0.17880794701986755,
+      "asian_final": 0.2446598468184348,
+      "max_movement": 0.06585189979856726,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 17,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4197->0.3927",
+        "Age=26-45 0.4303->0.3939"
+      ],
+      "asian_initial": 0.19187675070028012,
+      "asian_final": 0.2521449213154519,
+      "max_movement": 0.060268170615171784,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 18,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4042->0.3828",
+        "Age=18-25 0.4058->0.3762"
+      ],
+      "asian_initial": 0.19473684210526315,
+      "asian_final": 0.2472696842261369,
+      "max_movement": 0.05253284212087375,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 19,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.3972->0.3793",
+        "Age=26-45 0.4128->0.3795"
+      ],
+      "asian_initial": 0.1931216931216931,
+      "asian_final": 0.2537067545304778,
+      "max_movement": 0.060585061408784696,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 20,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3945->0.3755",
+        "Age=26-45 0.4019->0.3772"
+      ],
+      "asian_initial": 0.18977119784656796,
+      "asian_final": 0.23970755111217265,
+      "max_movement": 0.051712469033856345,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 21,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4013->0.3764",
+        "Age=26-45 0.4052->0.3786"
+      ],
+      "asian_initial": 0.19448094612352168,
+      "asian_final": 0.23988248158398415,
+      "max_movement": 0.05239813084112144,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 22,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4223->0.3938",
+        "Age=26-45 0.4152->0.3926"
+      ],
+      "asian_initial": 0.2024793388429752,
+      "asian_final": 0.2630963235673611,
+      "max_movement": 0.060616984724385925,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 23,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4098->0.3808",
+        "Age=26-45 0.4040->0.3827"
+      ],
+      "asian_initial": 0.20977011494252873,
+      "asian_final": 0.2372011598008644,
+      "max_movement": 0.04885276073619632,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 24,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4011->0.3793",
+        "Age=18-25 0.3962->0.3734"
+      ],
+      "asian_initial": 0.20608575380359612,
+      "asian_final": 0.2517374676152486,
+      "max_movement": 0.045651713811652506,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 25,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4195->0.3931"
+      ],
+      "asian_initial": 0.2162516382699869,
+      "asian_final": 0.2590063512022462,
+      "max_movement": 0.0427547129322593,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 26,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4072->0.3839"
+      ],
+      "asian_initial": 0.20287958115183247,
+      "asian_final": 0.24591117018886965,
+      "max_movement": 0.04612354349561054,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 27,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4132->0.3873",
+        "Age=26-45 0.4193->0.3876"
+      ],
+      "asian_initial": 0.20105124835742444,
+      "asian_final": 0.2635024683024423,
+      "max_movement": 0.062451219945017844,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 28,
+      "crossings": 3,
+      "crossing_groups": [
+        "Gender=Male 0.3949->0.3737",
+        "Age=18-25 0.3920->0.3687",
+        "Age=26-45 0.3966->0.3743"
+      ],
+      "asian_initial": 0.185378590078329,
+      "asian_final": 0.251089054687033,
+      "max_movement": 0.06571046460870403,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 29,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4094->0.3883",
+        "Age=26-45 0.4110->0.3891"
+      ],
+      "asian_initial": 0.21589403973509932,
+      "asian_final": 0.2530241292574635,
+      "max_movement": 0.05006388443017651,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 30,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3955->0.3764",
+        "Age=26-45 0.4075->0.3778"
+      ],
+      "asian_initial": 0.20127388535031848,
+      "asian_final": 0.24617992343805137,
+      "max_movement": 0.050120581113801466,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 31,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4113->0.3876",
+        "Age=26-45 0.4092->0.3903"
+      ],
+      "asian_initial": 0.22236503856041132,
+      "asian_final": 0.2654601895662183,
+      "max_movement": 0.04309515100580699,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 32,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4026->0.3797",
+        "Age=18-25 0.4057->0.3752"
+      ],
+      "asian_initial": 0.17989417989417988,
+      "asian_final": 0.23445067195301444,
+      "max_movement": 0.05455649205883456,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 33,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4142->0.3926",
+        "Age=26-45 0.4245->0.3938"
+      ],
+      "asian_initial": 0.19425444596443228,
+      "asian_final": 0.25188113060986844,
+      "max_movement": 0.05762668464543616,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 34,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4123->0.3892",
+        "Age=26-45 0.4213->0.3886"
+      ],
+      "asian_initial": 0.20166898470097358,
+      "asian_final": 0.2535396104173121,
+      "max_movement": 0.05187062571633852,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 35,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.3970->0.3733",
+        "Age=18-25 0.3993->0.3694"
+      ],
+      "asian_initial": 0.18691588785046728,
+      "asian_final": 0.24029802414487994,
+      "max_movement": 0.05338213629441266,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 36,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4100->0.3875",
+        "Age=26-45 0.4209->0.3893"
+      ],
+      "asian_initial": 0.21818181818181817,
+      "asian_final": 0.26218571771016613,
+      "max_movement": 0.04400389952834796,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 37,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4050->0.3867",
+        "Age=26-45 0.4187->0.3881"
+      ],
+      "asian_initial": 0.22482758620689655,
+      "asian_final": 0.2554723899319053,
+      "max_movement": 0.040141689373296985,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 38,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4052->0.3834",
+        "Age=26-45 0.4133->0.3862"
+      ],
+      "asian_initial": 0.2072192513368984,
+      "asian_final": 0.24588621964667973,
+      "max_movement": 0.04332846331029949,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 39,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4040->0.3839",
+        "Age=26-45 0.4076->0.3873"
+      ],
+      "asian_initial": 0.20105820105820105,
+      "asian_final": 0.2613861386138614,
+      "max_movement": 0.06032793755566035,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 40,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4013->0.3810",
+        "Age=26-45 0.4051->0.3830"
+      ],
+      "asian_initial": 0.1836734693877551,
+      "asian_final": 0.240373344865008,
+      "max_movement": 0.05669987547725289,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 41,
+      "crossings": 3,
+      "crossing_groups": [
+        "Gender=Female 0.4044->0.3792",
+        "Age=18-25 0.3996->0.3716",
+        "Age=26-45 0.4001->0.3820"
+      ],
+      "asian_initial": 0.18586387434554974,
+      "asian_final": 0.24264387261448966,
+      "max_movement": 0.056779998268939924,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 42,
+      "crossings": 3,
+      "crossing_groups": [
+        "Gender=Male 0.4126->0.3886",
+        "Age=18-25 0.4097->0.3842",
+        "Age=26-45 0.4085->0.3887"
+      ],
+      "asian_initial": 0.18926174496644296,
+      "asian_final": 0.25283008142405466,
+      "max_movement": 0.0635683364576117,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 43,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4106->0.3869"
+      ],
+      "asian_initial": 0.2210386151797603,
+      "asian_final": 0.2573657979841463,
+      "max_movement": 0.036327182804386016,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 44,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4020->0.3796",
+        "Age=18-25 0.4061->0.3747"
+      ],
+      "asian_initial": 0.1917989417989418,
+      "asian_final": 0.2517058377558757,
+      "max_movement": 0.05990689595693388,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 45,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4253->0.3938",
+        "Age=26-45 0.4285->0.3943"
+      ],
+      "asian_initial": 0.19021739130434784,
+      "asian_final": 0.26292257877121306,
+      "max_movement": 0.07270518746686522,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 46,
+      "crossings": 3,
+      "crossing_groups": [
+        "Gender=Male 0.4114->0.3885",
+        "Age=18-25 0.4122->0.3850",
+        "Age=26-45 0.4131->0.3899"
+      ],
+      "asian_initial": 0.18193548387096775,
+      "asian_final": 0.2576512889110102,
+      "max_movement": 0.07571580504004244,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 47,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4088->0.3854",
+        "Age=26-45 0.4093->0.3869"
+      ],
+      "asian_initial": 0.20375,
+      "asian_final": 0.24992897054645327,
+      "max_movement": 0.046178970546453285,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 48,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4077->0.3794",
+        "Age=26-45 0.4018->0.3801"
+      ],
+      "asian_initial": 0.2069857697283312,
+      "asian_final": 0.2526886719852244,
+      "max_movement": 0.04570290225689319,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 49,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4125->0.3907",
+        "Age=26-45 0.4185->0.3935"
+      ],
+      "asian_initial": 0.22646657571623466,
+      "asian_final": 0.2665879986726892,
+      "max_movement": 0.043456418383518325,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 50,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4126->0.3809",
+        "Age=26-45 0.4119->0.3840"
+      ],
+      "asian_initial": 0.2002635046113307,
+      "asian_final": 0.25006525522041767,
+      "max_movement": 0.04980175060908698,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 51,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4149->0.3907",
+        "Age=26-45 0.4127->0.3892"
+      ],
+      "asian_initial": 0.1963109354413702,
+      "asian_final": 0.25555721066952675,
+      "max_movement": 0.059246275228156536,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 52,
+      "crossings": 3,
+      "crossing_groups": [
+        "Gender=Male 0.3938->0.3687",
+        "Age=18-25 0.3873->0.3626",
+        "Age=26-45 0.3888->0.3700"
+      ],
+      "asian_initial": 0.18635170603674542,
+      "asian_final": 0.23864009892466387,
+      "max_movement": 0.05238664546899846,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 53,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4086->0.3855",
+        "Age=18-25 0.4126->0.3814"
+      ],
+      "asian_initial": 0.20512820512820512,
+      "asian_final": 0.258955238907048,
+      "max_movement": 0.0538270337788429,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 54,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4180->0.3923",
+        "Age=26-45 0.4218->0.3939"
+      ],
+      "asian_initial": 0.20054570259208732,
+      "asian_final": 0.2596411292699612,
+      "max_movement": 0.059095426677873875,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 55,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4023->0.3789",
+        "Age=26-45 0.4115->0.3816"
+      ],
+      "asian_initial": 0.19869281045751633,
+      "asian_final": 0.2459960995213049,
+      "max_movement": 0.04800357432981317,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 56,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4101->0.3847",
+        "Age=26-45 0.4131->0.3857"
+      ],
+      "asian_initial": 0.21081081081081082,
+      "asian_final": 0.25266190655142173,
+      "max_movement": 0.04185109574061091,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 57,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4057->0.3835",
+        "Age=26-45 0.4052->0.3854"
+      ],
+      "asian_initial": 0.1913499344692005,
+      "asian_final": 0.2408853609482648,
+      "max_movement": 0.05571602814698984,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 58,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4182->0.3929",
+        "Age=26-45 0.4142->0.3942"
+      ],
+      "asian_initial": 0.2273972602739726,
+      "asian_final": 0.25949555571180993,
+      "max_movement": 0.04215191256830597,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 59,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4189->0.3845",
+        "Age=26-45 0.4139->0.3876"
+      ],
+      "asian_initial": 0.18875502008032127,
+      "asian_final": 0.2450289696125229,
+      "max_movement": 0.056273949532201634,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 60,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4038->0.3840",
+        "Age=26-45 0.4077->0.3843"
+      ],
+      "asian_initial": 0.20379746835443038,
+      "asian_final": 0.25026406210231605,
+      "max_movement": 0.04646659374788567,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 61,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3988->0.3817",
+        "Age=26-45 0.4005->0.3808"
+      ],
+      "asian_initial": 0.19784656796769853,
+      "asian_final": 0.24849965164480142,
+      "max_movement": 0.05065308367710289,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 62,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4019->0.3795",
+        "Age=26-45 0.4112->0.3828"
+      ],
+      "asian_initial": 0.1673525377229081,
+      "asian_final": 0.2422247128047073,
+      "max_movement": 0.07487217508179922,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 63,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3998->0.3800",
+        "Age=26-45 0.4030->0.3819"
+      ],
+      "asian_initial": 0.1976284584980237,
+      "asian_final": 0.25111750953611417,
+      "max_movement": 0.05348905103809046,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 64,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.3949->0.3759",
+        "Age=26-45 0.3978->0.3773"
+      ],
+      "asian_initial": 0.20052770448548812,
+      "asian_final": 0.24873411924792946,
+      "max_movement": 0.05152058111380142,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 65,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4030->0.3790"
+      ],
+      "asian_initial": 0.19638242894056848,
+      "asian_final": 0.23568136932192232,
+      "max_movement": 0.04224422442244219,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 66,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.3992->0.3788",
+        "Age=26-45 0.4013->0.3822"
+      ],
+      "asian_initial": 0.21505376344086022,
+      "asian_final": 0.2549252921738425,
+      "max_movement": 0.0398715287329823,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 67,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4289->0.3951",
+        "Age=26-45 0.4162->0.3965"
+      ],
+      "asian_initial": 0.20258064516129032,
+      "asian_final": 0.2546822047277243,
+      "max_movement": 0.052101559566433975,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 68,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4017->0.3834",
+        "Age=26-45 0.4028->0.3823"
+      ],
+      "asian_initial": 0.1909814323607427,
+      "asian_final": 0.24287489913275975,
+      "max_movement": 0.05189346677201706,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 69,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4046->0.3809",
+        "Age=26-45 0.4001->0.3813"
+      ],
+      "asian_initial": 0.21010638297872342,
+      "asian_final": 0.25256698446807746,
+      "max_movement": 0.042460601489354044,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 70,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4073->0.3873",
+        "Age=26-45 0.4163->0.3889"
+      ],
+      "asian_initial": 0.18892045454545456,
+      "asian_final": 0.2488803329946991,
+      "max_movement": 0.05995987844924455,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 71,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4178->0.3887",
+        "Age=26-45 0.4078->0.3885"
+      ],
+      "asian_initial": 0.21153846153846154,
+      "asian_final": 0.2524198976355458,
+      "max_movement": 0.042353054662379486,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 72,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4124->0.3868",
+        "Age=26-45 0.4097->0.3899"
+      ],
+      "asian_initial": 0.20994475138121546,
+      "asian_final": 0.2542840292717774,
+      "max_movement": 0.04433927789056194,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 73,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4292->0.3960"
+      ],
+      "asian_initial": 0.23537234042553193,
+      "asian_final": 0.2706746650458497,
+      "max_movement": 0.035302324620317765,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 74,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4144->0.3857",
+        "Age=26-45 0.4127->0.3862"
+      ],
+      "asian_initial": 0.20353982300884957,
+      "asian_final": 0.25320769695094425,
+      "max_movement": 0.05572759170653907,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 75,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4033->0.3834",
+        "Age=26-45 0.4102->0.3833"
+      ],
+      "asian_initial": 0.18977119784656796,
+      "asian_final": 0.24876658224081324,
+      "max_movement": 0.05899538439424529,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 76,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Male 0.4177->0.3900"
+      ],
+      "asian_initial": 0.2103861517976032,
+      "asian_final": 0.25461810172314225,
+      "max_movement": 0.044231949925539055,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 77,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4101->0.3862",
+        "Age=26-45 0.4077->0.3881"
+      ],
+      "asian_initial": 0.21544715447154472,
+      "asian_final": 0.26770111880660624,
+      "max_movement": 0.05225396433506152,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 78,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4050->0.3856",
+        "Age=26-45 0.4145->0.3866"
+      ],
+      "asian_initial": 0.21804511278195488,
+      "asian_final": 0.25281086945031045,
+      "max_movement": 0.04068809124454875,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 79,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4190->0.3885",
+        "Age=26-45 0.4118->0.3915"
+      ],
+      "asian_initial": 0.1959731543624161,
+      "asian_final": 0.256731950060999,
+      "max_movement": 0.06075879569858292,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 80,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4007->0.3816",
+        "Age=26-45 0.4059->0.3828"
+      ],
+      "asian_initial": 0.2153846153846154,
+      "asian_final": 0.26026934920337963,
+      "max_movement": 0.04488473381876423,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 81,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4024->0.3841",
+        "Age=26-45 0.4056->0.3864"
+      ],
+      "asian_initial": 0.2050919377652051,
+      "asian_final": 0.25820789309476894,
+      "max_movement": 0.05311595532956384,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 82,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4265->0.3969",
+        "Age=26-45 0.4250->0.3962"
+      ],
+      "asian_initial": 0.21153846153846154,
+      "asian_final": 0.26431023286019106,
+      "max_movement": 0.05277177132172953,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 83,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4105->0.3892",
+        "Age=26-45 0.4121->0.3889"
+      ],
+      "asian_initial": 0.20911528150134048,
+      "asian_final": 0.25498246831328675,
+      "max_movement": 0.045867186811946264,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 84,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4174->0.3941",
+        "Age=26-45 0.4365->0.3952"
+      ],
+      "asian_initial": 0.17965653896961692,
+      "asian_final": 0.25377696729093885,
+      "max_movement": 0.07412042832132193,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 85,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4069->0.3828",
+        "Age=26-45 0.4099->0.3841"
+      ],
+      "asian_initial": 0.19440914866581957,
+      "asian_final": 0.24568948101896596,
+      "max_movement": 0.055480250783699,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 86,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4045->0.3814",
+        "Age=26-45 0.4053->0.3817"
+      ],
+      "asian_initial": 0.2204515272244356,
+      "asian_final": 0.2507978517415708,
+      "max_movement": 0.038042105263158044,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 87,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4172->0.3923",
+        "Age=26-45 0.4223->0.3939"
+      ],
+      "asian_initial": 0.19741935483870968,
+      "asian_final": 0.2685030647615284,
+      "max_movement": 0.07108370992281873,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 88,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.3997->0.3771",
+        "Age=26-45 0.4029->0.3793"
+      ],
+      "asian_initial": 0.19689119170984457,
+      "asian_final": 0.24572484080561277,
+      "max_movement": 0.048833649095768206,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 89,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4172->0.3952",
+        "Age=26-45 0.4187->0.3982"
+      ],
+      "asian_initial": 0.21296296296296297,
+      "asian_final": 0.27471999450857465,
+      "max_movement": 0.061757031545611685,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 90,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4286->0.3933",
+        "Age=26-45 0.4176->0.3935"
+      ],
+      "asian_initial": 0.20876288659793815,
+      "asian_final": 0.26631561464035375,
+      "max_movement": 0.057552728042415596,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 91,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4086->0.3893",
+        "Age=26-45 0.4191->0.3906"
+      ],
+      "asian_initial": 0.1773049645390071,
+      "asian_final": 0.24773956831838856,
+      "max_movement": 0.07043460377938146,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 92,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4109->0.3871",
+        "Age=26-45 0.4149->0.3882"
+      ],
+      "asian_initial": 0.2047556142668428,
+      "asian_final": 0.25178018699448806,
+      "max_movement": 0.047024572727645264,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 93,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3933->0.3754",
+        "Age=26-45 0.3999->0.3743"
+      ],
+      "asian_initial": 0.18601583113456466,
+      "asian_final": 0.24585913454732305,
+      "max_movement": 0.0598433034127584,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 94,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.3954->0.3709"
+      ],
+      "asian_initial": 0.20253164556962025,
+      "asian_final": 0.2333720648135143,
+      "max_movement": 0.039782945736434094,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 95,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4043->0.3790",
+        "Age=26-45 0.4051->0.3803"
+      ],
+      "asian_initial": 0.19948186528497408,
+      "asian_final": 0.2488900577416125,
+      "max_movement": 0.04940819245663841,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 96,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.3943->0.3717",
+        "Age=26-45 0.3953->0.3723"
+      ],
+      "asian_initial": 0.19922380336351875,
+      "asian_final": 0.22983775942519286,
+      "max_movement": 0.05244508393285369,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 97,
+      "crossings": 1,
+      "crossing_groups": [
+        "Gender=Female 0.4064->0.3773"
+      ],
+      "asian_initial": 0.19759679572763686,
+      "asian_final": 0.24429654236653725,
+      "max_movement": 0.04669974663890039,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 98,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4075->0.3922",
+        "Age=18-25 0.4247->0.3841"
+      ],
+      "asian_initial": 0.18028169014084508,
+      "asian_final": 0.2552714713957805,
+      "max_movement": 0.07498978125493541,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 99,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Female 0.4113->0.3882",
+        "Age=26-45 0.4080->0.3880"
+      ],
+      "asian_initial": 0.21466666666666667,
+      "asian_final": 0.262890975325201,
+      "max_movement": 0.04822430865853433,
+      "zero_positive_cells": 4
+    },
+    {
+      "seed": 100,
+      "crossings": 2,
+      "crossing_groups": [
+        "Gender=Male 0.4108->0.3917",
+        "Age=26-45 0.4114->0.3910"
+      ],
+      "asian_initial": 0.20110192837465565,
+      "asian_final": 0.264295650212414,
+      "max_movement": 0.06319372183775837,
+      "zero_positive_cells": 4
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "benchmark_version": "1.0.0",
+  "dataset": "bank",
+  "mode": "audit_first",
+  "pipeline_version": "3.11.12",
+  "aif360_version": "0.6.1",
+  "rows_used": 45211,
+  "target": "y",
+  "predictors": [
+    "job",
+    "marital",
+    "education",
+    "default",
+    "balance",
+    "housing",
+    "loan",
+    "contact",
+    "day",
+    "month",
+    "campaign",
+    "pdays",
+    "previous",
+    "poutcome"
+  ],
+  "features": {
+    "Age": "age"
+  },
+  "corrected_features": [],
+  "biasclean_status": "not corrected",
+  "checks": {
+    "baseline_auc_equals_audit_trail": true,
+    "baseline_identical_in_every_aif360_run": true
+  },
+  "arms": {
+    "baseline": {
+      "status": "measured",
+      "auc": {
+        "mean": 0.7655336833766764,
+        "se": 0.0038022430715359155,
+        "ci_low": 0.7580814238959991,
+        "ci_high": 0.7729859428573537,
+        "by_fold": [
+          0.7560388512013901,
+          0.7668685786796317,
+          0.7732674114770183,
+          0.762170075027181,
+          0.7693235004981608
+        ]
+      }
+    },
+    "biasclean": {
+      "status": "no weights delivered: not corrected",
+      "auc": {
+        "mean": 0.7655336833766764,
+        "se": 0.0038022430715359155,
+        "ci_low": 0.7580814238959991,
+        "ci_high": 0.7729859428573537,
+        "by_fold": [
+          0.7560388512013901,
+          0.7668685786796317,
+          0.7732674114770183,
+          0.762170075027181,
+          0.7693235004981608
+        ]
+      }
+    },
+    "aif360": {
+      "Age": {
+        "folds": [
+          {
+            "fold": 1,
+            "rows_train": 36168,
+            "rows_test": 9043,
+            "iterations_original": 197,
+            "solver_message_original": null,
+            "threshold_original": 0.19395109428531374,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.8501494376551403,
+              "max": 1.3063995421019536,
+              "effective_n": 36018.87029065283
+            },
+            "iterations_corrected": 189,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.18900102250547562
+          },
+          {
+            "fold": 2,
+            "rows_train": 36169,
+            "rows_test": 9042,
+            "iterations_original": 153,
+            "solver_message_original": null,
+            "threshold_original": 0.19491035027163153,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.8542356318790885,
+              "max": 1.3063911743570764,
+              "effective_n": 36015.47604907407
+            },
+            "iterations_corrected": 213,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.18926730556787452
+          },
+          {
+            "fold": 3,
+            "rows_train": 36169,
+            "rows_test": 9042,
+            "iterations_original": 202,
+            "solver_message_original": null,
+            "threshold_original": 0.193875027568732,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.8713120274063656,
+              "max": 1.2802660965037587,
+              "effective_n": 36043.462157748596
+            },
+            "iterations_corrected": 211,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.1882870390314891
+          },
+          {
+            "fold": 4,
+            "rows_train": 36169,
+            "rows_test": 9042,
+            "iterations_original": 153,
+            "solver_message_original": null,
+            "threshold_original": 0.19034004131015542,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.8653769282391147,
+              "max": 1.2909749369231458,
+              "effective_n": 36029.96995417687
+            },
+            "iterations_corrected": 191,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.18508950044025455
+          },
+          {
+            "fold": 5,
+            "rows_train": 36169,
+            "rows_test": 9042,
+            "iterations_original": 192,
+            "solver_message_original": null,
+            "threshold_original": 0.19482706337698188,
+            "weights": {
+              "converged": true,
+              "solver_residual": 0.0,
+              "min": 0.8536586714535895,
+              "max": 1.2984779837722502,
+              "effective_n": 36017.28701502897
+            },
+            "iterations_corrected": 183,
+            "solver_message_corrected": null,
+            "threshold_corrected": 0.18784826415066097
+          }
+        ],
+        "status": "measured",
+        "auc": {
+          "mean": 0.7649051275464983,
+          "se": 0.003804533507135749,
+          "ci_low": 0.7574483788945364,
+          "ci_high": 0.7723618761984602,
+          "by_fold": [
+            0.7551005370419253,
+            0.7656740494387242,
+            0.7728240625864206,
+            0.7614587042705449,
+            0.7694682843948767
+          ]
+        },
+        "auc_difference": {
+          "mean": -0.000628555830178068,
+          "se": 0.00026017646764263337,
+          "ci_low": -0.00113849233638248,
+          "ci_high": -0.00011861932397365588,
+          "by_fold": [
+            -0.0009383141594648814,
+            -0.0011945292409074604,
+            -0.00044334889059771676,
+            -0.0007113707566361871,
+            0.0001447838967159054
+          ]
+        }
+      }
+    }
+  }
+}

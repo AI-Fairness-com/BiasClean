@@ -1,0 +1,226 @@
+{
+  "manifest": {
+    "ka_version": "1.1.0",
+    "ka_sha256": "d9ec4298632a26a2fc420ae48c46a66fe98734140f1635f88d05b452dc8c510c",
+    "pipeline": "/Volumes/Storge/APIs/BiasClean_git/biasclean_v3_5_1_terminal.py",
+    "pipeline_sha256": "610ba52fe14be000c1c4aabb5f1eb427bda524a3095721a63ab0f1ca9fe90cc8",
+    "python": "/Volumes/Storge/APIs/BiasClean_V3_API/venv/bin/python3",
+    "python_version": "3.9.6",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "started": "20261218_191727",
+    "cases": [
+      "K1",
+      "K2",
+      "K3",
+      "K4"
+    ],
+    "seeds": [
+      101,
+      102,
+      103,
+      104,
+      105,
+      106,
+      107,
+      108,
+      109,
+      110,
+      111,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      124,
+      125,
+      126,
+      127,
+      128,
+      129,
+      130,
+      131,
+      132,
+      133,
+      134,
+      135,
+      136,
+      137,
+      138,
+      139,
+      140,
+      141,
+      142,
+      143,
+      144,
+      145,
+      146,
+      147,
+      148,
+      149,
+      150,
+      151,
+      152,
+      153,
+      154,
+      155,
+      156,
+      157,
+      158,
+      159,
+      160,
+      161,
+      162,
+      163,
+      164,
+      165,
+      166,
+      167,
+      168,
+      169,
+      170,
+      171,
+      172,
+      173,
+      174,
+      175,
+      176,
+      177,
+      178,
+      179,
+      180,
+      181,
+      182,
+      183,
+      184,
+      185,
+      186,
+      187,
+      188,
+      189,
+      190,
+      191,
+      192,
+      193,
+      194,
+      195,
+      196,
+      197,
+      198,
+      199,
+      200
+    ],
+    "rows": 5000,
+    "domain": "justice",
+    "mode": "audit_first",
+    "threshold": 0.8,
+    "predictors": [
+      "priors_count"
+    ]
+  },
+  "cases": {
+    "K1": {
+      "runs": 100,
+      "runs_ok": 100,
+      "runs_failed": [],
+      "seeds_corrected": 100,
+      "corrected_rate_ci": [
+        0.9630065017930143,
+        1.0
+      ],
+      "seeds_any_feature_significant": 100,
+      "significant_rate_ci": [
+        0.9630065017930143,
+        1.0
+      ],
+      "seeds_with_crossing_breach": [],
+      "traffic_lights": {
+        "YELLOW": 100
+      },
+      "seeds_meeting_k1": 100,
+      "verdict": "PASS (trial: 100 seeds from seed 101, not the protocol's 100 from seed 1)",
+      "criterion": "at least 95 of 100 seeds correct Ethnicity and neither Gender nor Age; no crossing breach"
+    },
+    "K2": {
+      "runs": 100,
+      "runs_ok": 100,
+      "runs_failed": [],
+      "seeds_corrected": 0,
+      "corrected_rate_ci": [
+        3.469446951953614e-18,
+        0.03699349820698568
+      ],
+      "seeds_any_feature_significant": 32,
+      "significant_rate_ci": [
+        0.23669147324999093,
+        0.41662618610452384
+      ],
+      "seeds_with_crossing_breach": [],
+      "traffic_lights": {
+        "GREEN": 66,
+        "YELLOW": 34
+      },
+      "verdict": "PASS (trial: 100 seeds from seed 101, not the protocol's 100 from seed 1)",
+      "criterion": "at most 5 of 100 seeds corrected; no crossing breach"
+    },
+    "K3": {
+      "runs": 100,
+      "runs_ok": 100,
+      "runs_failed": [],
+      "seeds_corrected": 99,
+      "corrected_rate_ci": [
+        0.9455138038212946,
+        0.9982325679358593
+      ],
+      "seeds_any_feature_significant": 100,
+      "significant_rate_ci": [
+        0.9630065017930143,
+        1.0
+      ],
+      "seeds_with_crossing_breach": [],
+      "traffic_lights": {
+        "YELLOW": 100
+      },
+      "verdict": "REPORTED (no pass mark) (trial: 100 seeds from seed 101, not the protocol's 100 from seed 1)",
+      "criterion": "none: the number of seeds corrected is reported"
+    },
+    "K4": {
+      "runs": 100,
+      "runs_ok": 100,
+      "runs_failed": [],
+      "seeds_corrected": 0,
+      "corrected_rate_ci": [
+        3.469446951953614e-18,
+        0.03699349820698568
+      ],
+      "seeds_any_feature_significant": 100,
+      "significant_rate_ci": [
+        0.9630065017930143,
+        1.0
+      ],
+      "seeds_with_crossing_breach": [],
+      "traffic_lights": {
+        "YELLOW": 100
+      },
+      "seeds_meeting_k4": 100,
+      "seeds_not_meeting_k4": [],
+      "seeds_other_feature_excluded": [
+        107,
+        109,
+        119,
+        123,
+        140,
+        152,
+        163
+      ],
+      "verdict": "PASS (trial: 100 seeds from seed 101, not the protocol's 100 from seed 1)",
+      "criterion": "at least 95 of 100 seeds flag Ethnicity, do not correct it and list it as excluded (no weights meet the rules, or the fuse); no crossing breach"
+    }
+  }
+}
