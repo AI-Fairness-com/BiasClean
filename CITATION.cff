@@ -4,8 +4,8 @@ title: "BiasClean Toolkit: Evidence-Based Bias Mitigation for UK Datasets"
 authors:
   - family-names: "Tavakoli"
     given-names: "Hamid"
-version: 3.11.12
-date-released: 2026-12-17
+version: "3.11.12+validation.1"
+date-released: 2026-12-18
 url: "https://github.com/AI-Fairness-com/BiasClean"
 repository-code: "https://github.com/AI-Fairness-com/BiasClean"
 keywords:
