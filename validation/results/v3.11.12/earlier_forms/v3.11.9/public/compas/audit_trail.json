@@ -1,0 +1,1327 @@
+{
+  "generated_at": "2026-12-15T09:52:32.606496",
+  "pipeline_version": "3.11.9",
+  "domain": "justice",
+  "mode": "audit_first",
+  "target_column": "is_recid",
+  "target_binarization": null,
+  "tied_outcome_candidates": [],
+  "worst_group_regressions": [],
+  "dataset": {
+    "original_records": 7214,
+    "corrected_records": 7214,
+    "columns": 54,
+    "retention_rate": 100.0
+  },
+  "bias_scores": {
+    "initial": 0.07967690960057625,
+    "final": 0.03487903790477592,
+    "reference_rate": 0.4811477682284447,
+    "comparability": "within this dataset only: features not found in the data count as zero, so scores of datasets with different features are not comparable"
+  },
+  "audit": {
+    "traffic_light": "\ud83d\udfe1 YELLOW",
+    "action": "REVIEW REQUIRED",
+    "rationale": [
+      null,
+      "Vulnerable groups: 6",
+      null
+    ],
+    "proceed": true
+  },
+  "audit_vulnerable_groups": {
+    "groups": [
+      {
+        "feature": "Gender",
+        "group": "Female",
+        "size": 1395,
+        "rate": 0.37992831541218636,
+        "risks": [
+          "disadvantaged"
+        ]
+      },
+      {
+        "feature": "Age",
+        "group": "42-96",
+        "size": 1801,
+        "rate": 0.34980566352026654,
+        "risks": [
+          "disadvantaged"
+        ]
+      },
+      {
+        "feature": "Ethnicity",
+        "group": "Other",
+        "size": 377,
+        "rate": 0.3793103448275862,
+        "risks": [
+          "disadvantaged"
+        ]
+      },
+      {
+        "feature": "Ethnicity",
+        "group": "Hispanic",
+        "size": 637,
+        "rate": 0.38461538461538464,
+        "risks": [
+          "disadvantaged"
+        ]
+      },
+      {
+        "feature": "Ethnicity",
+        "group": "Native American",
+        "size": 18,
+        "rate": 0.6111111111111112,
+        "risks": [
+          "small_sample"
+        ]
+      },
+      {
+        "feature": "Ethnicity",
+        "group": "Asian",
+        "size": 32,
+        "rate": 0.34375,
+        "risks": [
+          "small_sample",
+          "disadvantaged"
+        ]
+      }
+    ],
+    "count": 6
+  },
+  "weights": {
+    "method": "entropy_balancing",
+    "rows": 7214,
+    "min": 0.6844778034494894,
+    "max": 1.685880101180705,
+    "mean": 0.9999999964204498,
+    "effective_n": 6921.82972353672,
+    "tolerance": 0.005,
+    "solver_residual": 9.896514754359487e-07,
+    "corrected_features": [
+      "Ethnicity",
+      "Age"
+    ],
+    "held_features": [
+      "Gender"
+    ]
+  },
+  "utility": {
+    "measured": true,
+    "reason": null,
+    "predictors": [
+      "priors_count",
+      "juv_fel_count",
+      "juv_misd_count",
+      "juv_other_count",
+      "c_charge_degree",
+      "days_b_screening_arrest",
+      "c_days_from_compas"
+    ],
+    "candidates": {
+      "eligible": [
+        "juv_fel_count",
+        "decile_score",
+        "juv_misd_count",
+        "juv_other_count",
+        "priors_count",
+        "days_b_screening_arrest",
+        "c_days_from_compas",
+        "c_charge_degree",
+        "is_violent_recid",
+        "decile_score.1",
+        "score_text",
+        "v_decile_score",
+        "v_score_text",
+        "priors_count.1",
+        "start",
+        "end",
+        "event",
+        "two_year_recid"
+      ],
+      "excluded": {
+        "id": "identifier",
+        "name": "high_cardinality",
+        "first": "high_cardinality",
+        "last": "high_cardinality",
+        "compas_screening_date": "high_cardinality",
+        "sex": "protected",
+        "dob": "high_cardinality",
+        "age": "protected",
+        "age_cat": "protected",
+        "race": "protected",
+        "c_jail_in": "high_cardinality",
+        "c_jail_out": "high_cardinality",
+        "c_case_number": "high_cardinality",
+        "c_offense_date": "high_cardinality",
+        "c_arrest_date": "missing",
+        "c_charge_desc": "high_cardinality",
+        "is_recid": "target",
+        "r_case_number": "missing",
+        "r_charge_degree": "missing",
+        "r_days_from_arrest": "missing",
+        "r_offense_date": "missing",
+        "r_charge_desc": "missing",
+        "r_jail_in": "missing",
+        "r_jail_out": "missing",
+        "violent_recid": "missing",
+        "vr_case_number": "missing",
+        "vr_charge_degree": "missing",
+        "vr_offense_date": "missing",
+        "vr_charge_desc": "missing",
+        "type_of_assessment": "constant",
+        "screening_date": "high_cardinality",
+        "v_type_of_assessment": "constant",
+        "v_screening_date": "high_cardinality",
+        "in_custody": "high_cardinality",
+        "out_custody": "high_cardinality"
+      },
+      "warnings": {}
+    },
+    "classifier": "logistic regression, scikit-learn defaults (L2, C = 1, lbfgs), tol = 1e-10, counted only when L-BFGS-B reports convergence, iteration limit 15,000 (R19); numeric predictors median-filled and standardised, others one-hot encoded",
+    "folds": 5,
+    "seed": 0,
+    "threshold_rule": "per fold, set on the training fold's scores so that the share of positive predictions equals its outcome rate (Kamiran and Calders 2012, assumption A3)",
+    "corrected_status": "measured",
+    "verdict": "no measurable accuracy cost",
+    "auc_original": {
+      "mean": 0.7048195364085977,
+      "se": 0.006110461116530095,
+      "ci_low": 0.6928432526912663,
+      "ci_high": 0.7167958201259291,
+      "by_fold": [
+        0.7065943832891501,
+        0.716866484803946,
+        0.7075206904114227,
+        0.7041482322163659,
+        0.6889678913221039
+      ]
+    },
+    "auc_corrected": {
+      "mean": 0.7047085135860074,
+      "se": 0.006110458602554165,
+      "ci_low": 0.6927322347959782,
+      "ci_high": 0.7166847923760366,
+      "by_fold": [
+        0.7053900878404636,
+        0.7219029791883896,
+        0.7053256407198071,
+        0.7028517293117378,
+        0.6880721308696389
+      ]
+    },
+    "auc_difference": {
+      "mean": -0.00011102282259032315,
+      "se": 0.0011044156495685694,
+      "ci_low": -0.0022756377197071286,
+      "ci_high": 0.002053592074526482,
+      "by_fold": [
+        -0.0012042954486864987,
+        0.005036494384443646,
+        -0.002195049691615658,
+        -0.0012965029046281273,
+        -0.0008957604524649776
+      ]
+    },
+    "per_group": {
+      "Gender": {
+        "Female": {
+          "n": 1395,
+          "n_positive": 530,
+          "n_negative": 865,
+          "tpr_original": [
+            0.5641509433962264,
+            0.5216230701037401,
+            0.6057555717691081
+          ],
+          "fpr_original": [
+            0.2323699421965318,
+            0.2054452939527766,
+            0.2616611668410666
+          ],
+          "tpr_corrected": [
+            0.5660377358490566,
+            0.5235171489997992,
+            0.607607923516368
+          ],
+          "fpr_corrected": [
+            0.23352601156069364,
+            0.206547945041126,
+            0.26286043168881296
+          ]
+        },
+        "Male": {
+          "n": 5819,
+          "n_positive": 2941,
+          "n_negative": 2878,
+          "tpr_original": [
+            0.6626997619857191,
+            0.6454102958232436,
+            0.6795647540673012
+          ],
+          "fpr_original": [
+            0.34920083391243917,
+            0.3319956805470248,
+            0.3668080141034079
+          ],
+          "tpr_corrected": [
+            0.661679700782047,
+            0.6443789487517778,
+            0.6785586400109266
+          ],
+          "fpr_corrected": [
+            0.3502432244614315,
+            0.3330247053740526,
+            0.3678609913870914
+          ]
+        }
+      },
+      "Age": {
+        "18-25": {
+          "n": 1861,
+          "n_positive": 1088,
+          "n_negative": 773,
+          "tpr_original": [
+            0.5634191176470589,
+            0.5337769182958004,
+            0.5926150581996285
+          ],
+          "fpr_original": [
+            0.26390685640362227,
+            0.23405863613465747,
+            0.2960900243731141
+          ],
+          "tpr_corrected": [
+            0.5523897058823529,
+            0.5227102999716298,
+            0.5817004632202463
+          ],
+          "fpr_corrected": [
+            0.25097024579560157,
+            0.2216878765009529,
+            0.2827155051305321
+          ]
+        },
+        "25-31": {
+          "n": 1768,
+          "n_positive": 967,
+          "n_negative": 801,
+          "tpr_original": [
+            0.7135470527404343,
+            0.6842506916079334,
+            0.7411534732509526
+          ],
+          "fpr_original": [
+            0.3208489388264669,
+            0.2894429271973822,
+            0.35396510446573437
+          ],
+          "tpr_corrected": [
+            0.7135470527404343,
+            0.6842506916079334,
+            0.7411534732509526
+          ],
+          "fpr_corrected": [
+            0.3233458177278402,
+            0.29186255013389106,
+            0.35651540443287544
+          ]
+        },
+        "31-42": {
+          "n": 1784,
+          "n_positive": 786,
+          "n_negative": 998,
+          "tpr_original": [
+            0.6908396946564885,
+            0.6576682922127134,
+            0.7221547680352601
+          ],
+          "fpr_original": [
+            0.35470941883767537,
+            0.3256359927889137,
+            0.384897048695145
+          ],
+          "tpr_corrected": [
+            0.6972010178117048,
+            0.6641844775714365,
+            0.7282993513514695
+          ],
+          "fpr_corrected": [
+            0.3587174348697395,
+            0.32955469993105235,
+            0.38896363696034264
+          ]
+        },
+        "42-96": {
+          "n": 1801,
+          "n_positive": 630,
+          "n_negative": 1171,
+          "tpr_original": [
+            0.638095238095238,
+            0.5998380794440371,
+            0.6746785170621917
+          ],
+          "fpr_original": [
+            0.3339026473099915,
+            0.3074729926611289,
+            0.3614185015235604
+          ],
+          "tpr_corrected": [
+            0.6460317460317461,
+            0.6079084315667065,
+            0.682384980830685
+          ],
+          "fpr_corrected": [
+            0.340734415029889,
+            0.3141484657279866,
+            0.368361887307718
+          ]
+        }
+      },
+      "Ethnicity": {
+        "African-American": {
+          "n": 3696,
+          "n_positive": 2036,
+          "n_negative": 1660,
+          "tpr_original": [
+            0.7116895874263262,
+            0.6916295211819824,
+            0.7309523399094936
+          ],
+          "fpr_original": [
+            0.38674698795180723,
+            0.3636064883685677,
+            0.4104104421468534
+          ],
+          "tpr_corrected": [
+            0.7087426326129665,
+            0.6886289799286305,
+            0.7280700710316417
+          ],
+          "fpr_corrected": [
+            0.38734939759036147,
+            0.3642008106252004,
+            0.41101815749386206
+          ]
+        },
+        "Caucasian": {
+          "n": 2454,
+          "n_positive": 1025,
+          "n_negative": 1429,
+          "tpr_original": [
+            0.568780487804878,
+            0.5382607420398022,
+            0.5987866123325816
+          ],
+          "fpr_original": [
+            0.2967109867039888,
+            0.2735969171550041,
+            0.3209150950265849
+          ],
+          "tpr_corrected": [
+            0.5736585365853658,
+            0.5431633103574319,
+            0.603603714537816
+          ],
+          "fpr_corrected": [
+            0.3009097270818754,
+            0.27768912431438564,
+            0.3251978549133667
+          ]
+        },
+        "Hispanic": {
+          "n": 637,
+          "n_positive": 245,
+          "n_negative": 392,
+          "tpr_original": [
+            0.5142857142857142,
+            0.4519665346004817,
+            0.5761638261246737
+          ],
+          "fpr_original": [
+            0.22193877551020408,
+            0.18361186843621308,
+            0.2656625945028791
+          ],
+          "tpr_corrected": [
+            0.5142857142857142,
+            0.4519665346004817,
+            0.5761638261246737
+          ],
+          "fpr_corrected": [
+            0.21683673469387754,
+            0.1788961032546948,
+            0.2602733039585092
+          ]
+        },
+        "Other": {
+          "n": 377,
+          "n_positive": 143,
+          "n_negative": 234,
+          "tpr_original": [
+            0.48951048951048953,
+            0.4089310595992026,
+            0.570638742934132
+          ],
+          "fpr_original": [
+            0.21367521367521367,
+            0.16600151777445893,
+            0.2705979688565871
+          ],
+          "tpr_corrected": [
+            0.48951048951048953,
+            0.4089310595992026,
+            0.570638742934132
+          ],
+          "fpr_corrected": [
+            0.2094017094017094,
+            0.16217294786949957,
+            0.26601757587544267
+          ]
+        }
+      }
+    },
+    "caveats": [
+      "The intervals describe the five fitted models, not the method in general (LeDell et al. 2015; Bates, Hastie and Tibshirani 2024).",
+      "Per-group rates pool the five models' held-out predictions, so their Wilson intervals are approximate."
+    ],
+    "rows_used": 7214,
+    "numeric_predictors": [
+      "priors_count",
+      "juv_fel_count",
+      "juv_misd_count",
+      "juv_other_count",
+      "days_b_screening_arrest",
+      "c_days_from_compas"
+    ],
+    "categorical_predictors": [
+      "c_charge_degree"
+    ],
+    "fold_detail": [
+      {
+        "fold": 1,
+        "rows_train": 5771,
+        "rows_test": 1443,
+        "iterations_original": 25,
+        "solver_message_original": null,
+        "threshold_original": 0.42094140721220197,
+        "weights": {
+          "converged": true,
+          "solver_residual": 3.0731681788243037e-07,
+          "min": 0.6838466357154651,
+          "max": 1.6704232141066884,
+          "effective_n": 5572.711782836147
+        },
+        "iterations_corrected": 24,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.4196534384205956
+      },
+      {
+        "fold": 2,
+        "rows_train": 5771,
+        "rows_test": 1443,
+        "iterations_original": 23,
+        "solver_message_original": null,
+        "threshold_original": 0.426551677157975,
+        "weights": {
+          "converged": true,
+          "solver_residual": 2.3461377384501114e-06,
+          "min": 0.6756461965108571,
+          "max": 1.6967739501166865,
+          "effective_n": 5529.4990320153665
+        },
+        "iterations_corrected": 23,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.43170997621020857
+      },
+      {
+        "fold": 3,
+        "rows_train": 5771,
+        "rows_test": 1443,
+        "iterations_original": 23,
+        "solver_message_original": null,
+        "threshold_original": 0.4238268665923605,
+        "weights": {
+          "converged": true,
+          "solver_residual": 4.0565521797072184e-07,
+          "min": 0.6617397028102231,
+          "max": 1.8105579271135261,
+          "effective_n": 5517.864615319831
+        },
+        "iterations_corrected": 23,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.42041998321539714
+      },
+      {
+        "fold": 4,
+        "rows_train": 5771,
+        "rows_test": 1443,
+        "iterations_original": 23,
+        "solver_message_original": null,
+        "threshold_original": 0.42199389216835576,
+        "weights": {
+          "converged": true,
+          "solver_residual": 3.734195234409397e-07,
+          "min": 0.6999276844224023,
+          "max": 1.6239596519226043,
+          "effective_n": 5545.790897114701
+        },
+        "iterations_corrected": 24,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.425348809563713
+      },
+      {
+        "fold": 5,
+        "rows_train": 5772,
+        "rows_test": 1442,
+        "iterations_original": 24,
+        "solver_message_original": null,
+        "threshold_original": 0.4214717516513754,
+        "weights": {
+          "converged": true,
+          "solver_residual": 5.227619491335719e-07,
+          "min": 0.6769043143280217,
+          "max": 1.7525303185733256,
+          "effective_n": 5514.2187561572455
+        },
+        "iterations_corrected": 23,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.42164332059809545
+      }
+    ],
+    "convergence_warnings": 0,
+    "small_sample_flag": false
+  },
+  "deployment_decision": {
+    "recommended": true,
+    "score": 60,
+    "confidence": "medium",
+    "risk_factors": {
+      "risk_level": "medium"
+    },
+    "reasons": [
+      "Vulnerable groups: 6"
+    ],
+    "warnings": []
+  },
+  "features": {
+    "Gender": {
+      "column": "sex",
+      "weight": 0.05,
+      "p_value": 3.277998164855844e-17,
+      "significant_bias": true,
+      "threshold_used": 0.07,
+      "column_candidates": [
+        {
+          "column": "sex",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.95
+        }
+      ],
+      "disparity_initial": 0.15193644584439292,
+      "disparity_final": 0.1490926313765246,
+      "improvement_pct": 1.871713170637706,
+      "group_rates_initial": {
+        "Male": 0.5054133012545111,
+        "Female": 0.37992831541218636
+      },
+      "group_rates_final": {
+        "Male": 0.5049971427446857,
+        "Female": 0.3817608449763691
+      },
+      "groups": [
+        {
+          "group": "Male",
+          "n": 5819,
+          "rate_initial": 0.5054133012545111,
+          "rate_final": 0.5049971427446857,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "Female",
+          "n": 1395,
+          "rate_initial": 0.37992831541218636,
+          "rate_final": 0.3817608449763691,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.4811477682284447,
+      "n_groups_measured": 2,
+      "smallest_group_n": 1395,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.11406917888964137,
+        0.18500506818376772
+      ],
+      "disparity_final_ci": [
+        0.11062876097410282,
+        0.18338589864743057
+      ],
+      "worst_group_initial": "Female",
+      "worst_group_final": "Female",
+      "worst_groups_tied_initial": [
+        "Female"
+      ],
+      "worst_groups_tied_final": [
+        "Female"
+      ],
+      "worst_group_deviation_initial": 0.2103708247238512,
+      "worst_group_deviation_final": 0.20656216201108424,
+      "worst_group_improvement_pct": 1.8104519568084196,
+      "ci_significance_initial": {
+        "reference_group": "Male",
+        "worst_group": "Female",
+        "worst_groups_tied": [
+          "Female"
+        ],
+        "ratio": 0.7517180779950738,
+        "ci_lower": 0.6997095678815236,
+        "ci_upper": 0.8075923136158809,
+        "ci_excludes_parity": true,
+        "practically_significant": true,
+        "dual_criteria_significant": true
+      },
+      "ci_significance_final": {
+        "reference_group": "Male",
+        "worst_group": "Female",
+        "worst_groups_tied": [
+          "Female"
+        ],
+        "ratio": 0.755966346465802,
+        "ci_lower": 0.7038296584718686,
+        "ci_upper": 0.8119650971083575,
+        "ci_excludes_parity": true,
+        "practically_significant": true,
+        "dual_criteria_significant": true
+      }
+    },
+    "Age": {
+      "column": "age",
+      "weight": 0.15,
+      "p_value": 3.381087197557403e-53,
+      "significant_bias": true,
+      "threshold_used": 0.10999999999999999,
+      "column_candidates": [
+        {
+          "column": "age",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.95
+        },
+        {
+          "column": "age_cat",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.9
+        }
+      ],
+      "disparity_initial": 0.19029516016714867,
+      "disparity_final": 0.0641275445896186,
+      "improvement_pct": 66.30101126413768,
+      "group_rates_initial": {
+        "42-96": 0.34980566352026654,
+        "31-42": 0.4405829596412556,
+        "18-25": 0.584631918323482,
+        "25-31": 0.5469457013574661
+      },
+      "group_rates_final": {
+        "42-96": 0.4761477804303162,
+        "31-42": 0.43558295114558027,
+        "18-25": 0.4861477886568634,
+        "25-31": 0.5270314364095834
+      },
+      "groups": [
+        {
+          "group": "18-25",
+          "n": 1861,
+          "rate_initial": 0.584631918323482,
+          "rate_final": 0.4861477886568634,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "42-96",
+          "n": 1801,
+          "rate_initial": 0.34980566352026654,
+          "rate_final": 0.4761477804303162,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "31-42",
+          "n": 1784,
+          "rate_initial": 0.4405829596412556,
+          "rate_final": 0.43558295114558027,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "25-31",
+          "n": 1768,
+          "rate_initial": 0.5469457013574661,
+          "rate_final": 0.5270314364095834,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.4811477682284447,
+      "n_groups_measured": 4,
+      "smallest_group_n": 1768,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.16683737314265987,
+        0.2133809829702348
+      ],
+      "disparity_final_ci": [
+        0.03774944837880524,
+        0.08869584070581175
+      ],
+      "worst_group_initial": "42-96",
+      "worst_group_final": "25-31",
+      "worst_groups_tied_initial": [
+        "42-96"
+      ],
+      "worst_groups_tied_final": [
+        "25-31"
+      ],
+      "worst_group_deviation_initial": 0.27297664746897066,
+      "worst_group_deviation_final": 0.09536294504717217,
+      "worst_group_improvement_pct": 65.0655299889665,
+      "ci_significance_initial": {
+        "reference_group": "18-25",
+        "worst_group": "42-96",
+        "worst_groups_tied": [
+          "42-96"
+        ],
+        "ratio": 0.5983348711500147,
+        "ci_lower": 0.5558253909399719,
+        "ci_upper": 0.6440954729122272,
+        "ci_excludes_parity": true,
+        "practically_significant": true,
+        "dual_criteria_significant": true
+      },
+      "ci_significance_final": {
+        "reference_group": "18-25",
+        "worst_group": "31-42",
+        "worst_groups_tied": [
+          "31-42"
+        ],
+        "ratio": 0.8959887534385697,
+        "ci_lower": 0.8349864495447193,
+        "ci_upper": 0.961447753704423,
+        "ci_excludes_parity": true,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      }
+    },
+    "Ethnicity": {
+      "column": "race",
+      "weight": 0.25,
+      "p_value": 1.3807463271778777e-31,
+      "significant_bias": true,
+      "threshold_used": 0.15,
+      "column_candidates": [
+        {
+          "column": "race",
+          "small_group_warning": true,
+          "n_groups_below_floor": 2,
+          "confidence": 0.925
+        }
+      ],
+      "disparity_initial": 0.1741432531331372,
+      "disparity_final": 0.07122109859002759,
+      "improvement_pct": 59.10200521200948,
+      "group_rates_initial": {
+        "Other": 0.3793103448275862,
+        "African-American": 0.5508658008658008,
+        "Caucasian": 0.41768541157294214,
+        "Hispanic": 0.38461538461538464,
+        "Native American": 0.6111111111111112,
+        "Asian": 0.34375
+      },
+      "group_rates_final": {
+        "Other": 0.4761478498348869,
+        "African-American": 0.4861477635138706,
+        "Caucasian": 0.4761477581501696,
+        "Hispanic": 0.4761477699793339,
+        "Native American": 0.6161121007625866,
+        "Asian": 0.3738166403955476
+      },
+      "groups": [
+        {
+          "group": "African-American",
+          "n": 3696,
+          "rate_initial": 0.5508658008658008,
+          "rate_final": 0.4861477635138706,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "Caucasian",
+          "n": 2454,
+          "rate_initial": 0.41768541157294214,
+          "rate_final": 0.4761477581501696,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "Hispanic",
+          "n": 637,
+          "rate_initial": 0.38461538461538464,
+          "rate_final": 0.4761477699793339,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "Other",
+          "n": 377,
+          "rate_initial": 0.3793103448275862,
+          "rate_final": 0.4761478498348869,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "Asian",
+          "n": 32,
+          "rate_initial": 0.34375,
+          "rate_final": 0.3738166403955476,
+          "class": "measured_only",
+          "corrected": false,
+          "reason": "below floor (10-49 rows)"
+        },
+        {
+          "group": "Native American",
+          "n": 18,
+          "rate_initial": 0.6111111111111112,
+          "rate_final": 0.6161121007625866,
+          "class": "measured_only",
+          "corrected": false,
+          "reason": "below floor (10-49 rows)"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.4811477682284447,
+      "n_groups_measured": 6,
+      "smallest_group_n": 18,
+      "small_group_share": 0.3460923771839611,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.0,
+        0.3416893416064961
+      ],
+      "disparity_final_ci": [
+        0.0,
+        0.30090299980351043
+      ],
+      "worst_group_initial": "Asian",
+      "worst_group_final": "Native American",
+      "worst_groups_tied_initial": [
+        "Asian"
+      ],
+      "worst_groups_tied_final": [
+        "Native American"
+      ],
+      "worst_group_deviation_initial": 0.2855625180063382,
+      "worst_group_deviation_final": 0.28050495387533847,
+      "worst_group_improvement_pct": 1.7710882248515087,
+      "ci_significance_initial": {
+        "reference_group": "African-American",
+        "worst_group": "Asian",
+        "worst_groups_tied": [
+          "Asian"
+        ],
+        "ratio": 0.6240176817288802,
+        "ci_lower": 0.3862825591857703,
+        "ci_upper": 1.0080653600594414,
+        "ci_excludes_parity": false,
+        "practically_significant": true,
+        "dual_criteria_significant": false
+      },
+      "ci_significance_final": {
+        "reference_group": "African-American",
+        "worst_group": "Asian",
+        "worst_groups_tied": [
+          "Asian"
+        ],
+        "ratio": 0.768936254470462,
+        "ci_lower": 0.49046549497500863,
+        "ci_upper": 1.2055138832328878,
+        "ci_excludes_parity": false,
+        "practically_significant": true,
+        "dual_criteria_significant": false
+      }
+    }
+  },
+  "feature_interactions": {
+    "improved_features": [
+      "Gender",
+      "Age",
+      "Ethnicity"
+    ],
+    "worsened_features": [],
+    "compensatory_pattern_detected": false,
+    "note": "No compensatory trade-off detected: no feature worsened, or the overall composite score did not improve."
+  },
+  "stage_bias_scores": {
+    "initial": {
+      "bias_score": 0.07967690960057625,
+      "records": 7214,
+      "timestamp": "2026-12-15T09:52:32.157305"
+    },
+    "rebalanced": {
+      "bias_score": 0.03487903790477592,
+      "records": 7214,
+      "timestamp": "2026-12-15T09:52:32.181604"
+    },
+    "final": {
+      "bias_score": 0.03487903790477592,
+      "records": 7214,
+      "timestamp": "2026-12-15T09:52:32.181604"
+    }
+  },
+  "sampling_attribution": {
+    "total_operations": 1,
+    "operations": [
+      {
+        "timestamp": "2026-12-15T09:52:32.180415",
+        "operation": "rebalancing_summary",
+        "details": {
+          "total_records_before": 7214,
+          "total_records_after": 7214,
+          "net_change": 0,
+          "features_rebalanced": [
+            {
+              "feature": "sex",
+              "canonical": "Gender",
+              "group_changes": {
+                "Female": {
+                  "before": 1395,
+                  "after": 1395,
+                  "change": 0
+                },
+                "Male": {
+                  "before": 5819,
+                  "after": 5819,
+                  "change": 0
+                }
+              }
+            },
+            {
+              "feature": "age",
+              "canonical": "Age",
+              "group_changes": {
+                "25-31": {
+                  "before": 1768,
+                  "after": 1768,
+                  "change": 0
+                },
+                "18-25": {
+                  "before": 1861,
+                  "after": 1861,
+                  "change": 0
+                },
+                "42-96": {
+                  "before": 1801,
+                  "after": 1801,
+                  "change": 0
+                },
+                "31-42": {
+                  "before": 1784,
+                  "after": 1784,
+                  "change": 0
+                }
+              }
+            },
+            {
+              "feature": "race",
+              "canonical": "Ethnicity",
+              "group_changes": {
+                "Other": {
+                  "before": 377,
+                  "after": 377,
+                  "change": 0
+                },
+                "Hispanic": {
+                  "before": 637,
+                  "after": 637,
+                  "change": 0
+                },
+                "Asian": {
+                  "before": 32,
+                  "after": 32,
+                  "change": 0
+                },
+                "African-American": {
+                  "before": 3696,
+                  "after": 3696,
+                  "change": 0
+                },
+                "Caucasian": {
+                  "before": 2454,
+                  "after": 2454,
+                  "change": 0
+                },
+                "Native American": {
+                  "before": 18,
+                  "after": 18,
+                  "change": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "column_mappings": {
+    "sex": {
+      "feature": "Gender",
+      "confidence": 0.95,
+      "tier": "universal",
+      "justification": "Column name 'sex' matches universal Gender pattern",
+      "pattern_matched": "sex",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 1395,
+          "n_groups": 2,
+          "n_groups_below_floor": 0,
+          "p_value": 3.277998164855844e-17,
+          "test_used": "fisher-exact"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "age": {
+      "feature": "Age",
+      "confidence": 0.95,
+      "tier": "universal",
+      "justification": "Column name 'age' matches universal Age pattern",
+      "pattern_matched": "age",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 1768,
+          "n_groups": 4,
+          "n_groups_below_floor": 0,
+          "p_value": 3.381087197557403e-53,
+          "test_used": "chi-square"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "age_cat": {
+      "feature": "Age",
+      "confidence": 0.9,
+      "tier": "universal",
+      "justification": "Column name 'age_cat' matches universal Age pattern",
+      "pattern_matched": "age",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 1529,
+          "n_groups": 3,
+          "n_groups_below_floor": 0,
+          "p_value": 8.669681547065726e-46,
+          "test_used": "chi-square"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "race": {
+      "feature": "Ethnicity",
+      "confidence": 0.925,
+      "tier": "universal",
+      "justification": "Column name 'race' matches universal Ethnicity pattern",
+      "pattern_matched": "race",
+      "validation": {
+        "valid": true,
+        "warnings": [
+          "Small group size: 18 samples (recommended: 50+)"
+        ],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 18,
+          "n_groups": 6,
+          "n_groups_below_floor": 2,
+          "p_value": 1.3807463271778777e-31,
+          "test_used": "chi-square"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "is_recid": {
+      "feature": "__outcome__",
+      "confidence": 0.9,
+      "tier": "domain",
+      "justification": "Binary outcome variable with pattern 'recid'",
+      "is_outcome": true,
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "unique_values": 2,
+          "total_samples": 7214,
+          "positive_rate": 0.4811477682284447,
+          "missing_rate": 0.0
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "is_violent_recid": {
+      "feature": "__outcome__",
+      "confidence": 0.9,
+      "tier": "domain",
+      "justification": "Binary outcome variable with pattern 'recid'",
+      "is_outcome": true,
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "two_year_recid": {
+      "feature": "__outcome__",
+      "confidence": 0.9,
+      "tier": "domain",
+      "justification": "Binary outcome variable with pattern 'recid'",
+      "is_outcome": true,
+      "auto_approved": true,
+      "threshold_used": 0.8
+    }
+  },
+  "pending_confirmation": [],
+  "svm_enforcement": {
+    "withdrawn": true,
+    "requested": false,
+    "applied": false
+  },
+  "rebalance_gate": {
+    "accepted": true,
+    "reason": "no actionable reversal detected after rebalancing (regulator held)",
+    "reversed_features": [],
+    "near_parity_reversals": [],
+    "excluded_features": []
+  },
+  "rebalance_log": [
+    {
+      "feature": "Ethnicity",
+      "column": "race",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [
+        {
+          "feature": "Ethnicity",
+          "column": "race",
+          "group": "Asian",
+          "size": 32,
+          "floor": 50,
+          "reason": "disparate but below the 50-row floor -- measured, not corrected (R3)"
+        },
+        {
+          "feature": "Ethnicity",
+          "column": "race",
+          "group": "Native American",
+          "size": 18,
+          "floor": 50,
+          "reason": "disparate but below the 50-row floor -- measured, not corrected (R3)"
+        }
+      ],
+      "regulator_capped": [],
+      "disparity_threshold": 0.04,
+      "corrected_groups": [
+        "African-American",
+        "Caucasian",
+        "Hispanic",
+        "Other"
+      ]
+    },
+    {
+      "feature": "Age",
+      "column": "age",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.07200000000000001,
+      "corrected_groups": [
+        "18-25",
+        "42-96"
+      ]
+    },
+    {
+      "feature": "Gender",
+      "column": "sex",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.10400000000000001,
+      "corrected_groups": []
+    }
+  ],
+  "reversal_checks": {
+    "Gender": {
+      "after_rebalancing": {
+        "disadvantaged_before": "Female",
+        "disadvantaged_after": "Female",
+        "reversed": false,
+        "after_gap": 0.12323629776831657,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    },
+    "Age": {
+      "after_rebalancing": {
+        "disadvantaged_before": "42-96",
+        "disadvantaged_after": "31-42",
+        "reversed": false,
+        "after_gap": 0.09144848526400312,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    },
+    "Ethnicity": {
+      "after_rebalancing": {
+        "disadvantaged_before": "Other",
+        "disadvantaged_after": "Caucasian",
+        "reversed": false,
+        "after_gap": 0.010000005363701048,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    }
+  }
+}

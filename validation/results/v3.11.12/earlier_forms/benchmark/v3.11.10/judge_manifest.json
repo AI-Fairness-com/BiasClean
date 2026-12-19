@@ -1,0 +1,8 @@
+{
+  "benchmark_version": "1.0.0",
+  "stage": "judge",
+  "aequitas": "1.1.0",
+  "python": "3.13.18",
+  "platform": "macOS-27.2.1-arm64-arm-64bit-Mach-O",
+  "finished": "2026-12-15T18:35:55"
+}

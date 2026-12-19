@@ -1,0 +1,111 @@
+{
+  "benchmark_version": "1.0.0",
+  "stage": "predict",
+  "label": "p3_3119",
+  "started": "2026-12-15T17:21:27",
+  "python": "3.9.6",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "packages": {
+    "pandas": "2.3.3",
+    "numpy": "2.0.2",
+    "scipy": "1.13.1",
+    "scikit-learn": "1.6.1",
+    "matplotlib": "3.9.4",
+    "seaborn": "0.13.2",
+    "xhtml2pdf": "0.2.17",
+    "reportlab": "4.5.1",
+    "aif360": "0.6.1"
+  },
+  "pipeline": {
+    "path": "/Volumes/Storge/APIs/BiasClean_git/biasclean_v3_5_1_terminal.py",
+    "sha256": "73e93394175dc7660d2c3efeeafd6ba1e4ff368ce58e742f398fb3a95a7b20a6",
+    "git_commit": "7289697418f852878f776be45a3ae58e1a405ec8"
+  },
+  "benchmark_sha256": "a60b18b975c122fb1fa64d723b4010c76569d3df0839538408a4ea0f68ee6824",
+  "settings_file": "/Volumes/Storge/APIs/BiasClean_git/validation/datasets.json",
+  "settings_sha256": "ad04f4cb8004914a1e1df1928118359011e4a23f8106aeca81f5caa38b635fc6",
+  "data_root": "/Volumes/Storge/APIs/BiasClean_git/data/real_datasets",
+  "mode": "audit_first",
+  "test_datasets": [
+    "compas",
+    "nij",
+    "studentinfo",
+    "acs"
+  ],
+  "datasets": [
+    {
+      "id": "compas",
+      "file": "Justice_Real Datasets/compas_dataset.csv",
+      "sha256": "ce1988cb3ddc5f59e03e145e283b5f0a0a593cefe95b9fd76e025a5d34cbd3b0",
+      "status": "ok"
+    },
+    {
+      "id": "nij",
+      "file": "Justice_Real Datasets/nij-challenge2021_full_dataset.csv",
+      "sha256": "2df247209bea3ad2d861ef1624461ef73b5b792f01593da0b6f18e3de1b72f5c",
+      "status": "ok"
+    },
+    {
+      "id": "communities",
+      "file": "Justice_Real Datasets/communities_prepared.csv",
+      "sha256": "ae14125557c2a75d6a1302539f0e257ead400d8b949f03a5fa5af6eb69d310ad",
+      "status": "ok"
+    },
+    {
+      "id": "hmda",
+      "file": "Finance_Real Datasets/hmda_wa_race_cut.csv",
+      "sha256": "0dec13875e536d767ccc8d98ea5ba135fc06b3d05a117d9d8ee1dab36d3ceb42",
+      "status": "not measured: no R11 predictors (decision F)"
+    },
+    {
+      "id": "german",
+      "file": "Finance_Real Datasets/Preprossessed_german_credit.csv",
+      "sha256": "f2081b4cda84407e987132fa7bb5d3d0064ebbeec5c882cb3a7a527bb4e51311",
+      "status": "ok"
+    },
+    {
+      "id": "openintro",
+      "file": "Hiring_Real Datasets/OpenIntro_resume.csv",
+      "sha256": "3085bba2a81ac05dde852e697fdc35aa7f4333e0b9a28f535ab6353c7af5d438",
+      "status": "ok"
+    },
+    {
+      "id": "diabetes",
+      "file": "Health_Real Datasets/diabetes_race_cut.csv",
+      "sha256": "259b82d85c1559bb2f563f4d757cd66a06ed689d64450fc3276d93a0248fd0c8",
+      "status": "not measured: no R11 predictors (decision F)"
+    },
+    {
+      "id": "heart",
+      "file": "Health_Real Datasets/heart_disease_binary.csv",
+      "sha256": "5ada5d79cf13b1d51cc2408531f74546eba3d6d31bb560649c2233369aa2f8ed",
+      "status": "ok"
+    },
+    {
+      "id": "barpass",
+      "file": "Education_Real Datasets/bar_pass_prediction.csv",
+      "sha256": "781166451729a7a84719a46315e4563d340d7e30854272faf1d808eb454161bf",
+      "status": "ok"
+    },
+    {
+      "id": "studentinfo",
+      "file": "Education_Real Datasets/studentInfo_binary.csv",
+      "sha256": "0d94e5fda7f0ef489f376b89367a9debeb323bb0c6222d7a4d143019ab9626a8",
+      "status": "ok"
+    },
+    {
+      "id": "bank",
+      "file": "Business_Real Datasets/bank-full.csv",
+      "sha256": "d1513ec63b385506f7cfce9f2c5caa9fe99e7ba4e8c3fa264b3aaf0f849ed32d",
+      "status": "ok"
+    },
+    {
+      "id": "acs",
+      "file": "Governance_Real Datasets/acs_public_coverage_wa_2018_renamed.csv",
+      "sha256": "a8a0a3655c66631542d393bfa7e59aab39180577d7e26b8173bbad2f4e12b1f7",
+      "status": "ok"
+    }
+  ],
+  "finished": "2026-12-15T17:22:24"
+}

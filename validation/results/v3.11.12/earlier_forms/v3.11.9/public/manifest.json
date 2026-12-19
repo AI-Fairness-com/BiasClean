@@ -1,0 +1,315 @@
+{
+  "runner_version": "1.2.0",
+  "label": "r21_native",
+  "started": "2026-12-15T09:52:30",
+  "python": "3.9.6",
+  "python_executable": "/Volumes/Storge/APIs/BiasClean_V3_API/venv/bin/python3",
+  "platform": "macOS-27.2.1-arm64-arm-64bit",
+  "machine": "arm64",
+  "packages": {
+    "pandas": "2.3.3",
+    "numpy": "2.0.2",
+    "scipy": "1.13.1",
+    "scikit-learn": "1.6.1",
+    "matplotlib": "3.9.4",
+    "seaborn": "0.13.2",
+    "xhtml2pdf": "0.2.17",
+    "reportlab": "4.5.1"
+  },
+  "worker_env": {
+    "PYTHONHASHSEED": "0",
+    "MPLBACKEND": "Agg",
+    "OMP_NUM_THREADS": "1",
+    "OPENBLAS_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "NUMEXPR_NUM_THREADS": "1"
+  },
+  "pipeline": {
+    "path": "/Volumes/Storge/APIs/BiasClean_git/biasclean_v3_5_1_terminal.py",
+    "sha256": "73e93394175dc7660d2c3efeeafd6ba1e4ff368ce58e742f398fb3a95a7b20a6",
+    "git_commit": "79d4d764fbb9879767c1bc83f81df2adf4cf4ea4"
+  },
+  "data_root": "/Volumes/Storge/APIs/BiasClean_git/data/real_datasets",
+  "settings_file": "/Volumes/Storge/APIs/BiasClean_git/validation/datasets.json",
+  "settings_sha256": "ad04f4cb8004914a1e1df1928118359011e4a23f8106aeca81f5caa38b635fc6",
+  "modes": [
+    "audit_first",
+    "legacy"
+  ],
+  "datasets": [
+    {
+      "id": "compas",
+      "domain": "justice",
+      "file": "Justice_Real Datasets/compas_dataset.csv",
+      "target": "is_recid",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "ce1988cb3ddc5f59e03e145e283b5f0a0a593cefe95b9fd76e025a5d34cbd3b0",
+      "bytes": 2505049
+    },
+    {
+      "id": "nij",
+      "domain": "justice",
+      "file": "Justice_Real Datasets/nij-challenge2021_full_dataset.csv",
+      "target": "Recidivism_Within_3years",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "2df247209bea3ad2d861ef1624461ef73b5b792f01593da0b6f18e3de1b72f5c",
+      "bytes": 6340524
+    },
+    {
+      "id": "communities",
+      "domain": "justice",
+      "file": "Justice_Real Datasets/communities_prepared.csv",
+      "target": "HighCrime",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "ae14125557c2a75d6a1302539f0e257ead400d8b949f03a5fa5af6eb69d310ad",
+      "bytes": 1138913
+    },
+    {
+      "id": "hmda",
+      "domain": "finance",
+      "file": "Finance_Real Datasets/hmda_wa_race_cut.csv",
+      "target": "loan_approved",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "0dec13875e536d767ccc8d98ea5ba135fc06b3d05a117d9d8ee1dab36d3ceb42",
+      "bytes": 10554868
+    },
+    {
+      "id": "german",
+      "domain": "finance",
+      "file": "Finance_Real Datasets/Preprossessed_german_credit.csv",
+      "target": "CreditRisk",
+      "threshold": 0.8,
+      "svm": false,
+      "confirm": [
+        "Housing"
+      ],
+      "sha256": "f2081b4cda84407e987132fa7bb5d3d0064ebbeec5c882cb3a7a527bb4e51311",
+      "bytes": 80194
+    },
+    {
+      "id": "openintro",
+      "domain": "hiring",
+      "file": "Hiring_Real Datasets/OpenIntro_resume.csv",
+      "target": "received_callback",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "3085bba2a81ac05dde852e697fdc35aa7f4333e0b9a28f535ab6353c7af5d438",
+      "bytes": 607916
+    },
+    {
+      "id": "diabetes",
+      "domain": "health",
+      "file": "Health_Real Datasets/diabetes_race_cut.csv",
+      "target": "readmitted_30d",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "259b82d85c1559bb2f563f4d757cd66a06ed689d64450fc3276d93a0248fd0c8",
+      "bytes": 4013591
+    },
+    {
+      "id": "heart",
+      "domain": "health",
+      "file": "Health_Real Datasets/heart_disease_binary.csv",
+      "target": "heart_disease",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "5ada5d79cf13b1d51cc2408531f74546eba3d6d31bb560649c2233369aa2f8ed",
+      "bytes": 19161
+    },
+    {
+      "id": "barpass",
+      "domain": "education",
+      "file": "Education_Real Datasets/bar_pass_prediction.csv",
+      "target": "pass_bar",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "781166451729a7a84719a46315e4563d340d7e30854272faf1d808eb454161bf",
+      "bytes": 3626016
+    },
+    {
+      "id": "studentinfo",
+      "domain": "education",
+      "file": "Education_Real Datasets/studentInfo_binary.csv",
+      "target": "completed",
+      "threshold": 0.8,
+      "svm": false,
+      "confirm": [
+        "imd_band"
+      ],
+      "sha256": "0d94e5fda7f0ef489f376b89367a9debeb323bb0c6222d7a4d143019ab9626a8",
+      "bytes": 2711998
+    },
+    {
+      "id": "bank",
+      "domain": "business",
+      "file": "Business_Real Datasets/bank-full.csv",
+      "target": "y",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "d1513ec63b385506f7cfce9f2c5caa9fe99e7ba4e8c3fa264b3aaf0f849ed32d",
+      "bytes": 4610348
+    },
+    {
+      "id": "acs",
+      "domain": "governance",
+      "file": "Governance_Real Datasets/acs_public_coverage_wa_2018_renamed.csv",
+      "target": "PUBCOV",
+      "threshold": 0.8,
+      "svm": false,
+      "sha256": "a8a0a3655c66631542d393bfa7e59aab39180577d7e26b8173bbad2f4e12b1f7",
+      "bytes": 2121034
+    }
+  ],
+  "runs": [
+    {
+      "run": "compas__audit_first",
+      "status": "ok",
+      "seconds": 2.61,
+      "corrected_csv_sha256": "2e3346ee75892f747e9fd72bc45b23d6ddb6b37e4a7c11b67bb138c0ca806f8d"
+    },
+    {
+      "run": "compas__legacy",
+      "status": "ok",
+      "seconds": 2.36,
+      "corrected_csv_sha256": "2e3346ee75892f747e9fd72bc45b23d6ddb6b37e4a7c11b67bb138c0ca806f8d"
+    },
+    {
+      "run": "nij__audit_first",
+      "status": "ok",
+      "seconds": 6.32,
+      "corrected_csv_sha256": "24fb96273e7aacb6494b51ef290827048e84507721e29da0bec7c9eb15d48f3c"
+    },
+    {
+      "run": "nij__legacy",
+      "status": "ok",
+      "seconds": 6.46,
+      "corrected_csv_sha256": "24fb96273e7aacb6494b51ef290827048e84507721e29da0bec7c9eb15d48f3c"
+    },
+    {
+      "run": "communities__audit_first",
+      "status": "ok",
+      "seconds": 1.88,
+      "corrected_csv_sha256": ""
+    },
+    {
+      "run": "communities__legacy",
+      "status": "ok",
+      "seconds": 2.99,
+      "corrected_csv_sha256": "aaa8693ecb332b5780f089294acba8ba9d3bed1ad7e7514d5e3fdca6118e2841"
+    },
+    {
+      "run": "hmda__audit_first",
+      "status": "ok",
+      "seconds": 4.23,
+      "corrected_csv_sha256": "0dec13875e536d767ccc8d98ea5ba135fc06b3d05a117d9d8ee1dab36d3ceb42"
+    },
+    {
+      "run": "hmda__legacy",
+      "status": "ok",
+      "seconds": 4.08,
+      "corrected_csv_sha256": "0dec13875e536d767ccc8d98ea5ba135fc06b3d05a117d9d8ee1dab36d3ceb42"
+    },
+    {
+      "run": "german__audit_first",
+      "status": "ok",
+      "seconds": 2.09,
+      "corrected_csv_sha256": "f2081b4cda84407e987132fa7bb5d3d0064ebbeec5c882cb3a7a527bb4e51311"
+    },
+    {
+      "run": "german__legacy",
+      "status": "ok",
+      "seconds": 2.05,
+      "corrected_csv_sha256": "f2081b4cda84407e987132fa7bb5d3d0064ebbeec5c882cb3a7a527bb4e51311"
+    },
+    {
+      "run": "openintro__audit_first",
+      "status": "ok",
+      "seconds": 1.93,
+      "corrected_csv_sha256": "eecd193c1d9a979dc35c9393c4bbadc345517946eef82a0bfa3333aa77df5125"
+    },
+    {
+      "run": "openintro__legacy",
+      "status": "ok",
+      "seconds": 1.94,
+      "corrected_csv_sha256": "eecd193c1d9a979dc35c9393c4bbadc345517946eef82a0bfa3333aa77df5125"
+    },
+    {
+      "run": "diabetes__audit_first",
+      "status": "ok",
+      "seconds": 2.96,
+      "corrected_csv_sha256": "259b82d85c1559bb2f563f4d757cd66a06ed689d64450fc3276d93a0248fd0c8"
+    },
+    {
+      "run": "diabetes__legacy",
+      "status": "ok",
+      "seconds": 2.95,
+      "corrected_csv_sha256": "259b82d85c1559bb2f563f4d757cd66a06ed689d64450fc3276d93a0248fd0c8"
+    },
+    {
+      "run": "heart__audit_first",
+      "status": "ok",
+      "seconds": 1.55,
+      "corrected_csv_sha256": ""
+    },
+    {
+      "run": "heart__legacy",
+      "status": "ok",
+      "seconds": 1.94,
+      "corrected_csv_sha256": "23a0a89eac96e2ff4188a63ee7647b6d11d1c36a23a20672f86a80ae2c26a815"
+    },
+    {
+      "run": "barpass__audit_first",
+      "status": "ok",
+      "seconds": 3.23,
+      "corrected_csv_sha256": "0a333b6c97b0b5452935bd9e1ac28d690b5faff4b444268067df4d9dc20c6c33"
+    },
+    {
+      "run": "barpass__legacy",
+      "status": "ok",
+      "seconds": 3.32,
+      "corrected_csv_sha256": "0a333b6c97b0b5452935bd9e1ac28d690b5faff4b444268067df4d9dc20c6c33"
+    },
+    {
+      "run": "studentinfo__audit_first",
+      "status": "ok",
+      "seconds": 5.41,
+      "corrected_csv_sha256": "b3d17448402cd5d13f3c6919208165dd1f223b08405ad48262d9ff9041cdfef1"
+    },
+    {
+      "run": "studentinfo__legacy",
+      "status": "ok",
+      "seconds": 5.31,
+      "corrected_csv_sha256": "b3d17448402cd5d13f3c6919208165dd1f223b08405ad48262d9ff9041cdfef1"
+    },
+    {
+      "run": "bank__audit_first",
+      "status": "ok",
+      "seconds": 3.28,
+      "corrected_csv_sha256": "b44507c26634736d4a0619ec2d7c4b6ff56a2c63cbeb5176d3134e7b25e416f0"
+    },
+    {
+      "run": "bank__legacy",
+      "status": "ok",
+      "seconds": 3.23,
+      "corrected_csv_sha256": "b44507c26634736d4a0619ec2d7c4b6ff56a2c63cbeb5176d3134e7b25e416f0"
+    },
+    {
+      "run": "acs__audit_first",
+      "status": "ok",
+      "seconds": 5.41,
+      "corrected_csv_sha256": "0e96c9adcff17280f016622312027f018b8ed83e11e8246e526d8fdfc4e8e142"
+    },
+    {
+      "run": "acs__legacy",
+      "status": "ok",
+      "seconds": 5.43,
+      "corrected_csv_sha256": "0e96c9adcff17280f016622312027f018b8ed83e11e8246e526d8fdfc4e8e142"
+    }
+  ],
+  "finished": "2026-12-15T09:53:57"
+}

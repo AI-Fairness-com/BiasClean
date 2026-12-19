@@ -1,0 +1,2224 @@
+{
+  "generated_at": "2026-12-15T09:53:32.698567",
+  "pipeline_version": "3.11.9",
+  "domain": "education",
+  "mode": "audit_first",
+  "target_column": "completed",
+  "target_binarization": null,
+  "tied_outcome_candidates": [],
+  "worst_group_regressions": [
+    {
+      "feature": "Gender",
+      "worst_group": "F",
+      "deviation_initial": 0.026140082671326302,
+      "deviation_final": 0.0367325517690699,
+      "reason": "worst-group deviation worsened by 40.5% (relative)",
+      "dual_criteria_significant_final": false
+    }
+  ],
+  "dataset": {
+    "original_records": 32593,
+    "corrected_records": 32593,
+    "columns": 14,
+    "retention_rate": 100.0
+  },
+  "bias_scores": {
+    "initial": 0.08951581519787204,
+    "final": 0.013252714799170177,
+    "reference_rate": 0.47203387230386895,
+    "comparability": "within this dataset only: features not found in the data count as zero, so scores of datasets with different features are not comparable"
+  },
+  "audit": {
+    "traffic_light": "\ud83d\udfe1 YELLOW",
+    "action": "REVIEW REQUIRED",
+    "rationale": [
+      null,
+      "Vulnerable groups: 1",
+      null
+    ],
+    "proceed": true
+  },
+  "audit_vulnerable_groups": {
+    "groups": [
+      {
+        "feature": "SocioeconomicStatus",
+        "group": "0-10%",
+        "size": 3311,
+        "rate": 0.35155542132286316,
+        "risks": [
+          "disadvantaged"
+        ]
+      }
+    ],
+    "count": 1
+  },
+  "weights": {
+    "method": "entropy_balancing",
+    "rows": 32593,
+    "min": 0.6775043546068498,
+    "max": 1.6055360135634527,
+    "mean": 1.0000000055866352,
+    "effective_n": 31958.475510072407,
+    "tolerance": 0.005,
+    "solver_residual": 1.9755455504810726e-07,
+    "corrected_features": [
+      "SocioeconomicStatus",
+      "Region",
+      "DisabilityStatus",
+      "Age"
+    ],
+    "held_features": [
+      "Gender"
+    ]
+  },
+  "utility": {
+    "measured": true,
+    "reason": null,
+    "predictors": [
+      "code_module",
+      "code_presentation",
+      "highest_education",
+      "num_of_prev_attempts",
+      "studied_credits"
+    ],
+    "candidates": {
+      "eligible": [
+        "code_module",
+        "code_presentation",
+        "id_student",
+        "highest_education",
+        "num_of_prev_attempts",
+        "studied_credits",
+        "final_result"
+      ],
+      "excluded": {
+        "gender": "protected",
+        "region": "protected",
+        "imd_band": "protected",
+        "age_band": "protected",
+        "disability": "protected",
+        "completed": "target"
+      },
+      "warnings": {
+        "final_result": "possible_leakage"
+      }
+    },
+    "classifier": "logistic regression, scikit-learn defaults (L2, C = 1, lbfgs), tol = 1e-10, counted only when L-BFGS-B reports convergence, iteration limit 15,000 (R19); numeric predictors median-filled and standardised, others one-hot encoded",
+    "folds": 5,
+    "seed": 0,
+    "threshold_rule": "per fold, set on the training fold's scores so that the share of positive predictions equals its outcome rate (Kamiran and Calders 2012, assumption A3)",
+    "corrected_status": "measured",
+    "verdict": "no measurable accuracy cost",
+    "auc_original": {
+      "mean": 0.6501077950270275,
+      "se": 0.003016870807963948,
+      "ci_low": 0.644194836897408,
+      "ci_high": 0.6560207531566471,
+      "by_fold": [
+        0.6601140171960548,
+        0.6519609416795376,
+        0.6487974639681073,
+        0.6439869844579083,
+        0.6456795678335301
+      ]
+    },
+    "auc_corrected": {
+      "mean": 0.6498257905196512,
+      "se": 0.0030172861132271938,
+      "ci_low": 0.643912018406673,
+      "ci_high": 0.6557395626326293,
+      "by_fold": [
+        0.6597471974879884,
+        0.6517787120690954,
+        0.6491053659161136,
+        0.6437037381243615,
+        0.6447939390006967
+      ]
+    },
+    "auc_difference": {
+      "mean": -0.00028200450737647653,
+      "se": 0.00023664722226750395,
+      "ci_low": -0.0007458245400622294,
+      "ci_high": 0.00018181552530927632,
+      "by_fold": [
+        -0.0003668197080664015,
+        -0.0001822296104421195,
+        0.0003079019480062284,
+        -0.00028324633354670503,
+        -0.000885628832833385
+      ]
+    },
+    "per_group": {
+      "Gender": {
+        "F": {
+          "n": 14718,
+          "n_positive": 7129,
+          "n_negative": 7589,
+          "tpr_original": [
+            0.6160751858605695,
+            0.6047260651233142,
+            0.6272992798327799
+          ],
+          "fpr_original": [
+            0.38713928053762026,
+            0.376240019288504,
+            0.3981527414071658
+          ],
+          "tpr_corrected": [
+            0.6152335530930004,
+            0.6038802444105541,
+            0.6264627415488794
+          ],
+          "fpr_corrected": [
+            0.3858215838713928,
+            0.3749298953222207,
+            0.3968288053698959
+          ]
+        },
+        "M": {
+          "n": 17875,
+          "n_positive": 8256,
+          "n_negative": 9619,
+          "tpr_original": [
+            0.5562015503875969,
+            0.5454608974046865,
+            0.5668899273207672
+          ],
+          "fpr_original": [
+            0.3514918390685102,
+            0.3420117436362981,
+            0.3610905040494771
+          ],
+          "tpr_corrected": [
+            0.5578972868217055,
+            0.5471600432123339,
+            0.5685806770867327
+          ],
+          "fpr_corrected": [
+            0.3514918390685102,
+            0.3420117436362981,
+            0.3610905040494771
+          ]
+        }
+      },
+      "Region": {
+        "East Anglian Region": {
+          "n": 3340,
+          "n_positive": 1636,
+          "n_negative": 1704,
+          "tpr_original": [
+            0.6008557457212714,
+            0.576915638924299,
+            0.6243233273336478
+          ],
+          "fpr_original": [
+            0.34507042253521125,
+            0.32286990308215563,
+            0.36796791018618086
+          ],
+          "tpr_corrected": [
+            0.6051344743276283,
+            0.5812278340185797,
+            0.6285485429290982
+          ],
+          "fpr_corrected": [
+            0.34624413145539906,
+            0.3240229494165311,
+            0.3691570016300756
+          ]
+        },
+        "East Midlands Region": {
+          "n": 2365,
+          "n_positive": 1081,
+          "n_negative": 1284,
+          "tpr_original": [
+            0.574468085106383,
+            0.5447817660714902,
+            0.6036270163279394
+          ],
+          "fpr_original": [
+            0.3356697819314642,
+            0.3103644872547173,
+            0.3619554267303201
+          ],
+          "tpr_corrected": [
+            0.5809435707678076,
+            0.5512947278017414,
+            0.6100191661106819
+          ],
+          "fpr_corrected": [
+            0.338006230529595,
+            0.31265005297507587,
+            0.36432881957889474
+          ]
+        },
+        "Ireland": {
+          "n": 1184,
+          "n_positive": 650,
+          "n_negative": 534,
+          "tpr_original": [
+            0.5384615384615384,
+            0.5000234823381264,
+            0.5764476550078945
+          ],
+          "fpr_original": [
+            0.37453183520599254,
+            0.3345139568644904,
+            0.4163419918498072
+          ],
+          "tpr_corrected": [
+            0.5323076923076923,
+            0.4938725226391541,
+            0.5703632327315036
+          ],
+          "fpr_corrected": [
+            0.36704119850187267,
+            0.3272449243823959,
+            0.40873675261335235
+          ]
+        },
+        "London Region": {
+          "n": 3216,
+          "n_positive": 1362,
+          "n_negative": 1854,
+          "tpr_original": [
+            0.5646108663729809,
+            0.5381342346752903,
+            0.5907240591357376
+          ],
+          "fpr_original": [
+            0.39428263214670983,
+            0.37227817651858175,
+            0.41672427138198853
+          ],
+          "tpr_corrected": [
+            0.5565345080763583,
+            0.5300284642629574,
+            0.582722542821692
+          ],
+          "fpr_corrected": [
+            0.39374325782092773,
+            0.37174522605668137,
+            0.41618070372093263
+          ]
+        },
+        "North Region": {
+          "n": 1823,
+          "n_positive": 921,
+          "n_negative": 902,
+          "tpr_original": [
+            0.5624321389793703,
+            0.5301995889452995,
+            0.5941460477075398
+          ],
+          "fpr_original": [
+            0.36363636363636365,
+            0.33288306844597504,
+            0.39554623051737237
+          ],
+          "tpr_corrected": [
+            0.5635179153094463,
+            0.5312897025042587,
+            0.5952184669599343
+          ],
+          "fpr_corrected": [
+            0.3625277161862528,
+            0.33179958750743344,
+            0.39442181957756717
+          ]
+        },
+        "North Western Region": {
+          "n": 2906,
+          "n_positive": 1168,
+          "n_negative": 1738,
+          "tpr_original": [
+            0.5710616438356164,
+            0.5424908193832881,
+            0.5991665684403663
+          ],
+          "fpr_original": [
+            0.34177215189873417,
+            0.3198442705238116,
+            0.364397944968995
+          ],
+          "tpr_corrected": [
+            0.5761986301369864,
+            0.5476546107424094,
+            0.6042430701769308
+          ],
+          "fpr_corrected": [
+            0.3411967779056387,
+            0.3192791767119865,
+            0.3638148286553394
+          ]
+        },
+        "Scotland": {
+          "n": 3446,
+          "n_positive": 1687,
+          "n_negative": 1759,
+          "tpr_original": [
+            0.6615293420272673,
+            0.6386049519686576,
+            0.6837197681621816
+          ],
+          "fpr_original": [
+            0.4496873223422399,
+            0.4265745984969882,
+            0.4730193218102813
+          ],
+          "tpr_corrected": [
+            0.6526378186129224,
+            0.6295937098401261,
+            0.6749883651458963
+          ],
+          "fpr_corrected": [
+            0.4411597498578738,
+            0.418109226918177,
+            0.464466713780155
+          ]
+        },
+        "South East Region": {
+          "n": 2111,
+          "n_positive": 1087,
+          "n_negative": 1024,
+          "tpr_original": [
+            0.5758969641214351,
+            0.5463009495938459,
+            0.6049584278947776
+          ],
+          "fpr_original": [
+            0.373046875,
+            0.3439521087194282,
+            0.40309059152510757
+          ],
+          "tpr_corrected": [
+            0.5804967801287948,
+            0.5509276354099043,
+            0.6094989770780296
+          ],
+          "fpr_corrected": [
+            0.373046875,
+            0.3439521087194282,
+            0.40309059152510757
+          ]
+        },
+        "South Region": {
+          "n": 3092,
+          "n_positive": 1620,
+          "n_negative": 1472,
+          "tpr_original": [
+            0.6,
+            0.5759345718722018,
+            0.6235922958771309
+          ],
+          "fpr_original": [
+            0.3845108695652174,
+            0.3599901715050281,
+            0.4096327795457677
+          ],
+          "tpr_corrected": [
+            0.6030864197530864,
+            0.5790447507888764,
+            0.6266403536193862
+          ],
+          "fpr_corrected": [
+            0.3858695652173913,
+            0.3613290204497471,
+            0.4110042488239805
+          ]
+        },
+        "South West Region": {
+          "n": 2436,
+          "n_positive": 1213,
+          "n_negative": 1223,
+          "tpr_original": [
+            0.5795548227535037,
+            0.5515672271785454,
+            0.6070401235169565
+          ],
+          "fpr_original": [
+            0.34587080948487325,
+            0.319733052574195,
+            0.37297377821517813
+          ],
+          "tpr_corrected": [
+            0.5845012366034625,
+            0.5565440992011959,
+            0.6119248484287414
+          ],
+          "fpr_corrected": [
+            0.34341782502044155,
+            0.3173324705791116,
+            0.3704837527427184
+          ]
+        },
+        "Wales": {
+          "n": 2086,
+          "n_positive": 942,
+          "n_negative": 1144,
+          "tpr_original": [
+            0.5732484076433121,
+            0.5414286612253457,
+            0.6044731690582018
+          ],
+          "fpr_original": [
+            0.32255244755244755,
+            0.2960973932355679,
+            0.35019522245621143
+          ],
+          "tpr_corrected": [
+            0.5658174097664543,
+            0.5339616107141102,
+            0.5971385846131353
+          ],
+          "fpr_corrected": [
+            0.32167832167832167,
+            0.2952453739442115,
+            0.34930484083964547
+          ]
+        },
+        "West Midlands Region": {
+          "n": 2582,
+          "n_positive": 1118,
+          "n_negative": 1464,
+          "tpr_original": [
+            0.5474060822898033,
+            0.5181165844322452,
+            0.5763709201670496
+          ],
+          "fpr_original": [
+            0.34084699453551914,
+            0.31701162966902047,
+            0.365515391761211
+          ],
+          "tpr_corrected": [
+            0.5554561717352415,
+            0.526187655763492,
+            0.5843448967866266
+          ],
+          "fpr_corrected": [
+            0.34562841530054644,
+            0.32169999708410757,
+            0.37036483915294105
+          ]
+        },
+        "Yorkshire Region": {
+          "n": 2006,
+          "n_positive": 900,
+          "n_negative": 1106,
+          "tpr_original": [
+            0.5633333333333334,
+            0.5307290166219748,
+            0.5953992981255517
+          ],
+          "fpr_original": [
+            0.3770343580470163,
+            0.3489439813925927,
+            0.4059759688054975
+          ],
+          "tpr_corrected": [
+            0.5622222222222222,
+            0.5296134997716748,
+            0.5943020375241406
+          ],
+          "fpr_corrected": [
+            0.37884267631103075,
+            0.35071935410480365,
+            0.4078047144727264
+          ]
+        }
+      },
+      "SocioeconomicStatus": {
+        "0-10%": {
+          "n": 3311,
+          "n_positive": 1164,
+          "n_negative": 2147,
+          "tpr_original": [
+            0.5369415807560137,
+            0.5082216833580099,
+            0.5654184493418896
+          ],
+          "fpr_original": [
+            0.32184443409408475,
+            0.30241622371298227,
+            0.3419090254295326
+          ],
+          "tpr_corrected": [
+            0.5369415807560137,
+            0.5082216833580099,
+            0.5654184493418896
+          ],
+          "fpr_corrected": [
+            0.32277596646483464,
+            0.30333115340626393,
+            0.34285383299563654
+          ]
+        },
+        "10-20": {
+          "n": 3516,
+          "n_positive": 1358,
+          "n_negative": 2158,
+          "tpr_original": [
+            0.5567010309278351,
+            0.5301563891656806,
+            0.5829257901163032
+          ],
+          "fpr_original": [
+            0.366079703429101,
+            0.346009485060331,
+            0.3866258579979407
+          ],
+          "tpr_corrected": [
+            0.5633284241531664,
+            0.5368075245620892,
+            0.5894920522983081
+          ],
+          "fpr_corrected": [
+            0.36932344763670066,
+            0.3492100172305334,
+            0.38990128637649996
+          ]
+        },
+        "20-30%": {
+          "n": 3654,
+          "n_positive": 1489,
+          "n_negative": 2165,
+          "tpr_original": [
+            0.5580926796507724,
+            0.5327509020741258,
+            0.5831354828985059
+          ],
+          "fpr_original": [
+            0.34318706697459583,
+            0.32348173366116517,
+            0.36344789540946043
+          ],
+          "tpr_corrected": [
+            0.5607790463398253,
+            0.5354466284015726,
+            0.585798664546672
+          ],
+          "fpr_corrected": [
+            0.3445727482678984,
+            0.3248458290736505,
+            0.3648502539374408
+          ]
+        },
+        "30-40%": {
+          "n": 3539,
+          "n_positive": 1660,
+          "n_negative": 1879,
+          "tpr_original": [
+            0.5596385542168675,
+            0.5356470482253344,
+            0.5833546745351619
+          ],
+          "fpr_original": [
+            0.3709419904204364,
+            0.34938447459952726,
+            0.3930261262888891
+          ],
+          "tpr_corrected": [
+            0.5632530120481928,
+            0.5392746172548483,
+            0.5869393311274963
+          ],
+          "fpr_corrected": [
+            0.37253858435337944,
+            0.3509587117212794,
+            0.394638562145837
+          ]
+        },
+        "40-50%": {
+          "n": 3256,
+          "n_positive": 1517,
+          "n_negative": 1739,
+          "tpr_original": [
+            0.5998681608437706,
+            0.5749919193052757,
+            0.624239892954074
+          ],
+          "fpr_original": [
+            0.3634272570442783,
+            0.3411448207642017,
+            0.3863117430006905
+          ],
+          "tpr_corrected": [
+            0.5978905735003296,
+            0.5729993275406897,
+            0.6222873003174847
+          ],
+          "fpr_corrected": [
+            0.3588269120184014,
+            0.33661691679458655,
+            0.3816592364865968
+          ]
+        },
+        "50-60%": {
+          "n": 3124,
+          "n_positive": 1524,
+          "n_negative": 1600,
+          "tpr_original": [
+            0.597769028871391,
+            0.5729345337747007,
+            0.622111881728397
+          ],
+          "fpr_original": [
+            0.37125,
+            0.3479113506526348,
+            0.3952054033543704
+          ],
+          "tpr_corrected": [
+            0.5990813648293963,
+            0.5742567483531448,
+            0.6234077398412697
+          ],
+          "fpr_corrected": [
+            0.3675,
+            0.3442198808989512,
+            0.3914148368169959
+          ]
+        },
+        "60-70%": {
+          "n": 2905,
+          "n_positive": 1508,
+          "n_negative": 1397,
+          "tpr_original": [
+            0.5915119363395226,
+            0.5665003123266069,
+            0.6160585124692767
+          ],
+          "fpr_original": [
+            0.3843951324266285,
+            0.35923638768511346,
+            0.41018791228390705
+          ],
+          "tpr_corrected": [
+            0.5915119363395226,
+            0.5665003123266069,
+            0.6160585124692767
+          ],
+          "fpr_corrected": [
+            0.3815318539727989,
+            0.35641695913685184,
+            0.40729648758062736
+          ]
+        },
+        "70-80%": {
+          "n": 2879,
+          "n_positive": 1483,
+          "n_negative": 1396,
+          "tpr_original": [
+            0.6035064059339177,
+            0.5783733277483873,
+            0.6281046381293605
+          ],
+          "fpr_original": [
+            0.39183381088825214,
+            0.3665565621581234,
+            0.41770472107717815
+          ],
+          "tpr_corrected": [
+            0.6041807147673635,
+            0.5790531522945404,
+            0.6287699469114012
+          ],
+          "fpr_corrected": [
+            0.3968481375358166,
+            0.3715004963600278,
+            0.42276191944052466
+          ]
+        },
+        "80-90%": {
+          "n": 2762,
+          "n_positive": 1493,
+          "n_negative": 1269,
+          "tpr_original": [
+            0.59410582719357,
+            0.568986115425965,
+            0.6187425169847043
+          ],
+          "fpr_original": [
+            0.38691883372734437,
+            0.3605014041778079,
+            0.41401882533615725
+          ],
+          "tpr_corrected": [
+            0.595445411922304,
+            0.5703353289873182,
+            0.6200655971231471
+          ],
+          "fpr_corrected": [
+            0.3821907013396375,
+            0.35584898949536165,
+            0.40924351442336854
+          ]
+        },
+        "90-100%": {
+          "n": 2536,
+          "n_positive": 1459,
+          "n_negative": 1077,
+          "tpr_original": [
+            0.6552433173406442,
+            0.6304761688023136,
+            0.6791951200912875
+          ],
+          "fpr_original": [
+            0.42618384401114207,
+            0.39696336693498807,
+            0.45592902657711426
+          ],
+          "tpr_corrected": [
+            0.6518163125428376,
+            0.6270016576045898,
+            0.675833620496658
+          ],
+          "fpr_corrected": [
+            0.4243268337975859,
+            0.3951296344864109,
+            0.45406193873668776
+          ]
+        }
+      },
+      "Age": {
+        "0-35": {
+          "n": 22944,
+          "n_positive": 10332,
+          "n_negative": 12612,
+          "tpr_original": [
+            0.563395276809911,
+            0.553810186974357,
+            0.5729332431778185
+          ],
+          "fpr_original": [
+            0.35093561687281954,
+            0.3426527506667729,
+            0.359309261754436
+          ],
+          "tpr_corrected": [
+            0.5657181571815718,
+            0.5561380325886641,
+            0.5752494316454232
+          ],
+          "fpr_corrected": [
+            0.3523628290516968,
+            0.34407179308753333,
+            0.36074377453389805
+          ]
+        },
+        "35-55": {
+          "n": 9433,
+          "n_positive": 4920,
+          "n_negative": 4513,
+          "tpr_original": [
+            0.6219512195121951,
+            0.6083117046604751,
+            0.6354004477383983
+          ],
+          "fpr_original": [
+            0.4092621316197651,
+            0.3949997643932803,
+            0.4236788393463707
+          ],
+          "tpr_corrected": [
+            0.6191056910569106,
+            0.6054486705942754,
+            0.632576864915291
+          ],
+          "fpr_corrected": [
+            0.4037225792155994,
+            0.38949565192803554,
+            0.4181132695002388
+          ]
+        },
+        "55<=": {
+          "n": 216,
+          "n_positive": 133,
+          "n_negative": 83,
+          "tpr_original": [
+            0.7744360902255639,
+            0.6962823088295127,
+            0.8371817497176359
+          ],
+          "fpr_original": [
+            0.5542168674698795,
+            0.44725016436737103,
+            0.656386970731692
+          ],
+          "tpr_corrected": [
+            0.7593984962406015,
+            0.6801291459486642,
+            0.8241040052808324
+          ],
+          "fpr_corrected": [
+            0.5180722891566265,
+            0.4121775709212428,
+            0.6223681407784449
+          ]
+        }
+      },
+      "DisabilityStatus": {
+        "N": {
+          "n": 29429,
+          "n_positive": 14178,
+          "n_negative": 15251,
+          "tpr_original": [
+            0.5894343348850332,
+            0.5813136948462043,
+            0.5975065244718365
+          ],
+          "fpr_original": [
+            0.3755163595829782,
+            0.3678630794561701,
+            0.38323233439983634
+          ],
+          "tpr_corrected": [
+            0.5899985893638031,
+            0.5818794898305,
+            0.5980689327639954
+          ],
+          "fpr_corrected": [
+            0.37466395646187134,
+            0.3670143799510754,
+            0.38237665696530926
+          ]
+        },
+        "Y": {
+          "n": 3164,
+          "n_positive": 1207,
+          "n_negative": 1957,
+          "tpr_original": [
+            0.5194697597348799,
+            0.4912665718560586,
+            0.5475494099205943
+          ],
+          "fpr_original": [
+            0.3025038323965253,
+            0.2825558543659952,
+            0.32322563473771637
+          ],
+          "tpr_corrected": [
+            0.5194697597348799,
+            0.4912665718560586,
+            0.5475494099205943
+          ],
+          "fpr_corrected": [
+            0.3040367910066428,
+            0.2840568329233607,
+            0.3247845670023142
+          ]
+        }
+      }
+    },
+    "caveats": [
+      "The intervals describe the five fitted models, not the method in general (LeDell et al. 2015; Bates, Hastie and Tibshirani 2024).",
+      "Per-group rates pool the five models' held-out predictions, so their Wilson intervals are approximate."
+    ],
+    "rows_used": 32593,
+    "numeric_predictors": [
+      "num_of_prev_attempts",
+      "studied_credits"
+    ],
+    "categorical_predictors": [
+      "code_module",
+      "code_presentation",
+      "highest_education"
+    ],
+    "fold_detail": [
+      {
+        "fold": 1,
+        "rows_train": 26074,
+        "rows_test": 6519,
+        "iterations_original": 79,
+        "solver_message_original": null,
+        "threshold_original": 0.48036753138847244,
+        "weights": {
+          "converged": true,
+          "solver_residual": 1.1533569677485742e-06,
+          "min": 0.683113144853623,
+          "max": 1.595817839010923,
+          "effective_n": 25597.867348363347
+        },
+        "iterations_corrected": 90,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.48558705946890823
+      },
+      {
+        "fold": 2,
+        "rows_train": 26074,
+        "rows_test": 6519,
+        "iterations_original": 79,
+        "solver_message_original": null,
+        "threshold_original": 0.48018227275548264,
+        "weights": {
+          "converged": true,
+          "solver_residual": 8.904260636005999e-08,
+          "min": 0.6655139764772403,
+          "max": 1.6820199934081534,
+          "effective_n": 25512.641165143872
+        },
+        "iterations_corrected": 79,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.48252514153364445
+      },
+      {
+        "fold": 3,
+        "rows_train": 26074,
+        "rows_test": 6519,
+        "iterations_original": 74,
+        "solver_message_original": null,
+        "threshold_original": 0.48740694595793677,
+        "weights": {
+          "converged": true,
+          "solver_residual": 2.774722183508884e-07,
+          "min": 0.6814114133903834,
+          "max": 1.5798635146456124,
+          "effective_n": 25567.81037041134
+        },
+        "iterations_corrected": 84,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.4859597427299565
+      },
+      {
+        "fold": 4,
+        "rows_train": 26075,
+        "rows_test": 6518,
+        "iterations_original": 86,
+        "solver_message_original": null,
+        "threshold_original": 0.4834085293411603,
+        "weights": {
+          "converged": true,
+          "solver_residual": 9.727827679930152e-08,
+          "min": 0.6532641005976214,
+          "max": 1.7030405110728974,
+          "effective_n": 25542.079187803243
+        },
+        "iterations_corrected": 88,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.48931538923439466
+      },
+      {
+        "fold": 5,
+        "rows_train": 26075,
+        "rows_test": 6518,
+        "iterations_original": 78,
+        "solver_message_original": null,
+        "threshold_original": 0.4832557792746552,
+        "weights": {
+          "converged": true,
+          "solver_residual": 3.1945508052031595e-07,
+          "min": 0.6706140775383745,
+          "max": 1.6357495271509859,
+          "effective_n": 25599.517147389273
+        },
+        "iterations_corrected": 68,
+        "solver_message_corrected": null,
+        "threshold_corrected": 0.4831892437074436
+      }
+    ],
+    "convergence_warnings": 0,
+    "small_sample_flag": false
+  },
+  "deployment_decision": {
+    "recommended": true,
+    "score": 60,
+    "confidence": "medium",
+    "risk_factors": {
+      "risk_level": "medium"
+    },
+    "reasons": [
+      "Vulnerable groups: 1"
+    ],
+    "warnings": []
+  },
+  "features": {
+    "Gender": {
+      "column": "gender",
+      "weight": 0.1,
+      "p_value": 5.194300149864361e-05,
+      "significant_bias": true,
+      "threshold_used": 0.09,
+      "column_candidates": [
+        {
+          "column": "gender",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.95
+        }
+      ],
+      "disparity_initial": 0.02320153187674117,
+      "disparity_final": 0.026098244390523266,
+      "improvement_pct": -12.48500542624068,
+      "group_rates_initial": {
+        "M": 0.46187412587412585,
+        "F": 0.48437287674955837
+      },
+      "group_rates_final": {
+        "M": 0.4676653676592316,
+        "F": 0.48937288095502535
+      },
+      "groups": [
+        {
+          "group": "M",
+          "n": 17875,
+          "rate_initial": 0.46187412587412585,
+          "rate_final": 0.4676653676592316,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "F",
+          "n": 14718,
+          "rate_initial": 0.48437287674955837,
+          "rate_final": 0.48937288095502535,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.47203387230386895,
+      "n_groups_measured": 2,
+      "smallest_group_n": 14718,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.009508179754282501,
+        0.03525293933084728
+      ],
+      "disparity_final_ci": [
+        0.014886905170903303,
+        0.037562822058026885
+      ],
+      "worst_group_initial": "F",
+      "worst_group_final": "F",
+      "worst_groups_tied_initial": [
+        "F"
+      ],
+      "worst_groups_tied_final": [
+        "F"
+      ],
+      "worst_group_deviation_initial": 0.026140082671326302,
+      "worst_group_deviation_final": 0.0367325517690699,
+      "worst_group_improvement_pct": -40.521941842834096,
+      "ci_significance_initial": {
+        "reference_group": "M",
+        "worst_group": "F",
+        "worst_groups_tied": [
+          "F"
+        ],
+        "ratio": 1.0487118667512545,
+        "ci_lower": 1.0248838884020823,
+        "ci_upper": 1.0730938322970582,
+        "ci_excludes_parity": true,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      },
+      "ci_significance_final": {
+        "reference_group": "M",
+        "worst_group": "F",
+        "worst_groups_tied": [
+          "F"
+        ],
+        "ratio": 1.0464167646290436,
+        "ci_lower": 1.0228929868444465,
+        "ci_upper": 1.0704815258091436,
+        "ci_excludes_parity": true,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      }
+    },
+    "Region": {
+      "column": "region",
+      "weight": 0.15,
+      "p_value": 4.709358079587148e-39,
+      "significant_bias": true,
+      "threshold_used": 0.10999999999999999,
+      "column_candidates": [
+        {
+          "column": "region",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.9
+        }
+      ],
+      "disparity_initial": 0.08622282313001044,
+      "disparity_final": 0.03977667396653984,
+      "improvement_pct": 53.86758108515784,
+      "group_rates_initial": {
+        "East Anglian Region": 0.48982035928143713,
+        "Scotland": 0.4895531050493326,
+        "North Western Region": 0.40192704748795594,
+        "South East Region": 0.5149218379914733,
+        "West Midlands Region": 0.43299767621998453,
+        "Wales": 0.45158197507190795,
+        "North Region": 0.5052111903455841,
+        "South Region": 0.5239327296248383,
+        "Ireland": 0.5489864864864865,
+        "South West Region": 0.49794745484400654,
+        "East Midlands Region": 0.45708245243128964,
+        "Yorkshire Region": 0.44865403788634095,
+        "London Region": 0.42350746268656714
+      },
+      "group_rates_final": {
+        "East Anglian Region": 0.47738886180188755,
+        "Scotland": 0.49172383315060303,
+        "North Western Region": 0.4419686710461629,
+        "South East Region": 0.5059689854515832,
+        "West Midlands Region": 0.46054015514564084,
+        "Wales": 0.4623291049694724,
+        "North Region": 0.5102111942297728,
+        "South Region": 0.49746313830127703,
+        "Ireland": 0.47703395896078366,
+        "South West Region": 0.49951871236387063,
+        "East Midlands Region": 0.4658693783975627,
+        "Yorkshire Region": 0.4743875567640478,
+        "London Region": 0.45517579924212914
+      },
+      "groups": [
+        {
+          "group": "Scotland",
+          "n": 3446,
+          "rate_initial": 0.4895531050493326,
+          "rate_final": 0.49172383315060303,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "East Anglian Region",
+          "n": 3340,
+          "rate_initial": 0.48982035928143713,
+          "rate_final": 0.47738886180188755,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "London Region",
+          "n": 3216,
+          "rate_initial": 0.42350746268656714,
+          "rate_final": 0.45517579924212914,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "South Region",
+          "n": 3092,
+          "rate_initial": 0.5239327296248383,
+          "rate_final": 0.49746313830127703,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "North Western Region",
+          "n": 2906,
+          "rate_initial": 0.40192704748795594,
+          "rate_final": 0.4419686710461629,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "West Midlands Region",
+          "n": 2582,
+          "rate_initial": 0.43299767621998453,
+          "rate_final": 0.46054015514564084,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "South West Region",
+          "n": 2436,
+          "rate_initial": 0.49794745484400654,
+          "rate_final": 0.49951871236387063,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "East Midlands Region",
+          "n": 2365,
+          "rate_initial": 0.45708245243128964,
+          "rate_final": 0.4658693783975627,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "South East Region",
+          "n": 2111,
+          "rate_initial": 0.5149218379914733,
+          "rate_final": 0.5059689854515832,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "Wales",
+          "n": 2086,
+          "rate_initial": 0.45158197507190795,
+          "rate_final": 0.4623291049694724,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "Yorkshire Region",
+          "n": 2006,
+          "rate_initial": 0.44865403788634095,
+          "rate_final": 0.4743875567640478,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "North Region",
+          "n": 1823,
+          "rate_initial": 0.5052111903455841,
+          "rate_final": 0.5102111942297728,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "Ireland",
+          "n": 1184,
+          "rate_initial": 0.5489864864864865,
+          "rate_final": 0.47703395896078366,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.47203387230386895,
+      "n_groups_measured": 13,
+      "smallest_group_n": 1184,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.07335649237183425,
+        0.09933153175195734
+      ],
+      "disparity_final_ci": [
+        0.024155351455608935,
+        0.05322836633541437
+      ],
+      "worst_group_initial": "Ireland",
+      "worst_group_final": "North Region",
+      "worst_groups_tied_initial": [
+        "Ireland"
+      ],
+      "worst_groups_tied_final": [
+        "North Region"
+      ],
+      "worst_group_deviation_initial": 0.16302350042600286,
+      "worst_group_deviation_final": 0.08087835252070093,
+      "worst_group_improvement_pct": 50.38853152499201,
+      "ci_significance_initial": {
+        "reference_group": "Scotland",
+        "worst_group": "North Western Region",
+        "worst_groups_tied": [
+          "North Western Region"
+        ],
+        "ratio": 0.8210080649931808,
+        "ci_lower": 0.7763413735407028,
+        "ci_upper": 0.8682446482397953,
+        "ci_excludes_parity": true,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      },
+      "ci_significance_final": {
+        "reference_group": "Scotland",
+        "worst_group": "North Western Region",
+        "worst_groups_tied": [
+          "North Western Region"
+        ],
+        "ratio": 0.8988148250093029,
+        "ci_lower": 0.8523189979224046,
+        "ci_upper": 0.9478470990623775,
+        "ci_excludes_parity": true,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      }
+    },
+    "SocioeconomicStatus": {
+      "column": "imd_band",
+      "weight": 0.25,
+      "p_value": 7.165720475500423e-116,
+      "significant_bias": true,
+      "threshold_used": 0.15,
+      "column_candidates": [
+        {
+          "column": "imd_band",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.75
+        }
+      ],
+      "disparity_initial": 0.14220321495819177,
+      "disparity_final": 0.0,
+      "improvement_pct": 100.0,
+      "group_rates_initial": {
+        "90-100%": 0.5753154574132492,
+        "20-30%": 0.4074986316365627,
+        "30-40%": 0.4690590562305736,
+        "50-60%": 0.4878361075544174,
+        "80-90%": 0.5405503258508327,
+        "70-80%": 0.5151094129906217,
+        "60-70%": 0.519104991394148,
+        "40-50%": 0.4659090909090909,
+        "10-20": 0.3862343572241183,
+        "0-10%": 0.35155542132286316
+      },
+      "group_rates_final": {
+        "90-100%": 0.4770338510479845,
+        "20-30%": 0.4670338662341802,
+        "30-40%": 0.4678891509805918,
+        "50-60%": 0.4840385616406401,
+        "80-90%": 0.4770338588318929,
+        "70-80%": 0.4770338611904367,
+        "60-70%": 0.47703386099911704,
+        "40-50%": 0.4653539053739647,
+        "10-20": 0.4670338689089894,
+        "0-10%": 0.4670338518330365
+      },
+      "groups": [
+        {
+          "group": "20-30%",
+          "n": 3654,
+          "rate_initial": 0.4074986316365627,
+          "rate_final": 0.4670338662341802,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "30-40%",
+          "n": 3539,
+          "rate_initial": 0.4690590562305736,
+          "rate_final": 0.4678891509805918,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "10-20",
+          "n": 3516,
+          "rate_initial": 0.3862343572241183,
+          "rate_final": 0.4670338689089894,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "0-10%",
+          "n": 3311,
+          "rate_initial": 0.35155542132286316,
+          "rate_final": 0.4670338518330365,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "40-50%",
+          "n": 3256,
+          "rate_initial": 0.4659090909090909,
+          "rate_final": 0.4653539053739647,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "50-60%",
+          "n": 3124,
+          "rate_initial": 0.4878361075544174,
+          "rate_final": 0.4840385616406401,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "60-70%",
+          "n": 2905,
+          "rate_initial": 0.519104991394148,
+          "rate_final": 0.47703386099911704,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "70-80%",
+          "n": 2879,
+          "rate_initial": 0.5151094129906217,
+          "rate_final": 0.4770338611904367,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "80-90%",
+          "n": 2762,
+          "rate_initial": 0.5405503258508327,
+          "rate_final": 0.4770338588318929,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "90-100%",
+          "n": 2536,
+          "rate_initial": 0.5753154574132492,
+          "rate_final": 0.4770338510479845,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        },
+        {
+          "group": "(missing)",
+          "n": 1111,
+          "rate_initial": null,
+          "rate_final": null,
+          "class": "missing",
+          "corrected": false,
+          "reason": "missing value (not a group)"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.47203387230386895,
+      "n_groups_measured": 10,
+      "smallest_group_n": 2536,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.13051129748431117,
+        0.15334024336761318
+      ],
+      "disparity_final_ci": [
+        0.0,
+        0.016761583966470178
+      ],
+      "worst_group_initial": "0-10%",
+      "worst_group_final": "50-60%",
+      "worst_groups_tied_initial": [
+        "0-10%"
+      ],
+      "worst_groups_tied_final": [
+        "50-60%"
+      ],
+      "worst_group_deviation_initial": 0.255232639117577,
+      "worst_group_deviation_final": 0.025431838775000406,
+      "worst_group_improvement_pct": 90.03582031556519,
+      "ci_significance_initial": {
+        "reference_group": "20-30%",
+        "worst_group": "90-100%",
+        "worst_groups_tied": [
+          "90-100%"
+        ],
+        "ratio": 1.4118218142296928,
+        "ci_lower": 1.3410250497117195,
+        "ci_upper": 1.4863561538714796,
+        "ci_excludes_parity": true,
+        "practically_significant": true,
+        "dual_criteria_significant": true
+      },
+      "ci_significance_final": {
+        "reference_group": "20-30%",
+        "worst_group": "50-60%",
+        "worst_groups_tied": [
+          "50-60%"
+        ],
+        "ratio": 1.0364099835919252,
+        "ci_lower": 0.9857605168667742,
+        "ci_upper": 1.089661875993138,
+        "ci_excludes_parity": false,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      }
+    },
+    "Age": {
+      "column": "age_band",
+      "weight": 0.1,
+      "p_value": 3.2448224777668197e-34,
+      "significant_bias": true,
+      "threshold_used": 0.09,
+      "column_candidates": [
+        {
+          "column": "age_band",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.9
+        }
+      ],
+      "disparity_initial": 0.18331220051432373,
+      "disparity_final": 0.04676389265136873,
+      "improvement_pct": 74.48948159469904,
+      "group_rates_initial": {
+        "55<=": 0.6157407407407407,
+        "35-55": 0.5215732004664476,
+        "0-35": 0.4503138075313807
+      },
+      "group_rates_final": {
+        "55<=": 0.47703406985842395,
+        "35-55": 0.5219323874163985,
+        "0-35": 0.4591911149443694
+      },
+      "groups": [
+        {
+          "group": "0-35",
+          "n": 22944,
+          "rate_initial": 0.4503138075313807,
+          "rate_final": 0.4591911149443694,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "35-55",
+          "n": 9433,
+          "rate_initial": 0.5215732004664476,
+          "rate_final": 0.5219323874163985,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "55<=",
+          "n": 216,
+          "rate_initial": 0.6157407407407407,
+          "rate_final": 0.47703406985842395,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.47203387230386895,
+      "n_groups_measured": 3,
+      "smallest_group_n": 216,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.10627907206531306,
+        0.2583405357347572
+      ],
+      "disparity_final_ci": [
+        0.0,
+        0.09747447797687703
+      ],
+      "worst_group_initial": "55<=",
+      "worst_group_final": "35-55",
+      "worst_groups_tied_initial": [
+        "55<="
+      ],
+      "worst_groups_tied_final": [
+        "35-55"
+      ],
+      "worst_group_deviation_initial": 0.3044418565461788,
+      "worst_group_deviation_final": 0.10570960695889987,
+      "worst_group_improvement_pct": 65.27757117298178,
+      "ci_significance_initial": {
+        "reference_group": "0-35",
+        "worst_group": "55<=",
+        "worst_groups_tied": [
+          "55<="
+        ],
+        "ratio": 1.367359229147847,
+        "ci_lower": 1.2294486044208082,
+        "ci_upper": 1.5207396672076376,
+        "ci_excludes_parity": true,
+        "practically_significant": true,
+        "dual_criteria_significant": true
+      },
+      "ci_significance_final": {
+        "reference_group": "0-35",
+        "worst_group": "35-55",
+        "worst_groups_tied": [
+          "35-55"
+        ],
+        "ratio": 1.1366343346596113,
+        "ci_lower": 1.1098143520323078,
+        "ci_upper": 1.164102454037725,
+        "ci_excludes_parity": true,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      }
+    },
+    "DisabilityStatus": {
+      "column": "disability",
+      "weight": 0.15,
+      "p_value": 4.152707953123531e-27,
+      "significant_bias": true,
+      "threshold_used": 0.10999999999999999,
+      "column_candidates": [
+        {
+          "column": "disability",
+          "small_group_warning": false,
+          "n_groups_below_floor": 0,
+          "confidence": 0.9
+        }
+      ],
+      "disparity_initial": 0.1358680983314402,
+      "disparity_final": 0.0,
+      "improvement_pct": 100.0,
+      "group_rates_initial": {
+        "N": 0.48176968296578204,
+        "Y": 0.38147914032869784
+      },
+      "group_rates_final": {
+        "N": 0.47858959893452163,
+        "Y": 0.46703388171258986
+      },
+      "groups": [
+        {
+          "group": "N",
+          "n": 29429,
+          "rate_initial": 0.48176968296578204,
+          "rate_final": 0.47858959893452163,
+          "class": "correctable",
+          "corrected": false,
+          "reason": "within threshold when its feature was corrected"
+        },
+        {
+          "group": "Y",
+          "n": 3164,
+          "rate_initial": 0.38147914032869784,
+          "rate_final": 0.46703388171258986,
+          "class": "correctable",
+          "corrected": true,
+          "reason": "corrected"
+        }
+      ],
+      "disparity_reference": "overall_rate",
+      "reference_rate": 0.47203387230386895,
+      "n_groups_measured": 2,
+      "smallest_group_n": 3164,
+      "small_group_share": 0.0,
+      "small_group_dominated": false,
+      "disparity_ci": [
+        0.11102201827180444,
+        0.16047509263680587
+      ],
+      "disparity_final_ci": [
+        0.0,
+        0.03242231573210031
+      ],
+      "worst_group_initial": "Y",
+      "worst_group_final": "N",
+      "worst_groups_tied_initial": [
+        "Y"
+      ],
+      "worst_groups_tied_final": [
+        "N"
+      ],
+      "worst_group_deviation_initial": 0.19183947866537224,
+      "worst_group_deviation_final": 0.013888254668369373,
+      "worst_group_improvement_pct": 92.76048143740277,
+      "ci_significance_initial": {
+        "reference_group": "N",
+        "worst_group": "Y",
+        "worst_groups_tied": [
+          "Y"
+        ],
+        "ratio": 0.7918288630789426,
+        "ci_lower": 0.7562878125873951,
+        "ci_upper": 0.829040132565189,
+        "ci_excludes_parity": true,
+        "practically_significant": true,
+        "dual_criteria_significant": true
+      },
+      "ci_significance_final": {
+        "reference_group": "N",
+        "worst_group": "Y",
+        "worst_groups_tied": [
+          "Y"
+        ],
+        "ratio": 0.9758546419569959,
+        "ci_lower": 0.9384480531503672,
+        "ci_upper": 1.0147522593628646,
+        "ci_excludes_parity": false,
+        "practically_significant": false,
+        "dual_criteria_significant": false
+      }
+    }
+  },
+  "feature_interactions": {
+    "improved_features": [
+      "Region",
+      "SocioeconomicStatus",
+      "Age",
+      "DisabilityStatus"
+    ],
+    "worsened_features": [
+      "Gender"
+    ],
+    "compensatory_pattern_detected": true,
+    "note": "One or more features got worse individually while the overall composite score improved -- the remaining features' gains outweighed this feature's regression in the weighted total."
+  },
+  "stage_bias_scores": {
+    "initial": {
+      "bias_score": 0.08951581519787204,
+      "records": 32593,
+      "timestamp": "2026-12-15T09:53:30.032119"
+    },
+    "rebalanced": {
+      "bias_score": 0.013252714799170177,
+      "records": 32593,
+      "timestamp": "2026-12-15T09:53:30.208437"
+    },
+    "final": {
+      "bias_score": 0.013252714799170177,
+      "records": 32593,
+      "timestamp": "2026-12-15T09:53:30.208437"
+    }
+  },
+  "sampling_attribution": {
+    "total_operations": 1,
+    "operations": [
+      {
+        "timestamp": "2026-12-15T09:53:30.200627",
+        "operation": "rebalancing_summary",
+        "details": {
+          "total_records_before": 32593,
+          "total_records_after": 32593,
+          "net_change": 0,
+          "features_rebalanced": [
+            {
+              "feature": "gender",
+              "canonical": "Gender",
+              "group_changes": {
+                "F": {
+                  "before": 14718,
+                  "after": 14718,
+                  "change": 0
+                },
+                "M": {
+                  "before": 17875,
+                  "after": 17875,
+                  "change": 0
+                }
+              }
+            },
+            {
+              "feature": "region",
+              "canonical": "Region",
+              "group_changes": {
+                "East Anglian Region": {
+                  "before": 3340,
+                  "after": 3340,
+                  "change": 0
+                },
+                "London Region": {
+                  "before": 3216,
+                  "after": 3216,
+                  "change": 0
+                },
+                "South Region": {
+                  "before": 3092,
+                  "after": 3092,
+                  "change": 0
+                },
+                "South East Region": {
+                  "before": 2111,
+                  "after": 2111,
+                  "change": 0
+                },
+                "South West Region": {
+                  "before": 2436,
+                  "after": 2436,
+                  "change": 0
+                },
+                "Yorkshire Region": {
+                  "before": 2006,
+                  "after": 2006,
+                  "change": 0
+                },
+                "Scotland": {
+                  "before": 3446,
+                  "after": 3446,
+                  "change": 0
+                },
+                "Wales": {
+                  "before": 2086,
+                  "after": 2086,
+                  "change": 0
+                },
+                "North Region": {
+                  "before": 1823,
+                  "after": 1823,
+                  "change": 0
+                },
+                "West Midlands Region": {
+                  "before": 2582,
+                  "after": 2582,
+                  "change": 0
+                },
+                "Ireland": {
+                  "before": 1184,
+                  "after": 1184,
+                  "change": 0
+                },
+                "North Western Region": {
+                  "before": 2906,
+                  "after": 2906,
+                  "change": 0
+                },
+                "East Midlands Region": {
+                  "before": 2365,
+                  "after": 2365,
+                  "change": 0
+                }
+              }
+            },
+            {
+              "feature": "imd_band",
+              "canonical": "SocioeconomicStatus",
+              "group_changes": {
+                "10-20": {
+                  "before": 3516,
+                  "after": 3516,
+                  "change": 0
+                },
+                "60-70%": {
+                  "before": 2905,
+                  "after": 2905,
+                  "change": 0
+                },
+                "90-100%": {
+                  "before": 2536,
+                  "after": 2536,
+                  "change": 0
+                },
+                "80-90%": {
+                  "before": 2762,
+                  "after": 2762,
+                  "change": 0
+                },
+                "20-30%": {
+                  "before": 3654,
+                  "after": 3654,
+                  "change": 0
+                },
+                "50-60%": {
+                  "before": 3124,
+                  "after": 3124,
+                  "change": 0
+                },
+                "40-50%": {
+                  "before": 3256,
+                  "after": 3256,
+                  "change": 0
+                },
+                "70-80%": {
+                  "before": 2879,
+                  "after": 2879,
+                  "change": 0
+                },
+                "0-10%": {
+                  "before": 3311,
+                  "after": 3311,
+                  "change": 0
+                },
+                "30-40%": {
+                  "before": 3539,
+                  "after": 3539,
+                  "change": 0
+                }
+              }
+            },
+            {
+              "feature": "age_band",
+              "canonical": "Age",
+              "group_changes": {
+                "55<=": {
+                  "before": 216,
+                  "after": 216,
+                  "change": 0
+                },
+                "35-55": {
+                  "before": 9433,
+                  "after": 9433,
+                  "change": 0
+                },
+                "0-35": {
+                  "before": 22944,
+                  "after": 22944,
+                  "change": 0
+                }
+              }
+            },
+            {
+              "feature": "disability",
+              "canonical": "DisabilityStatus",
+              "group_changes": {
+                "N": {
+                  "before": 29429,
+                  "after": 29429,
+                  "change": 0
+                },
+                "Y": {
+                  "before": 3164,
+                  "after": 3164,
+                  "change": 0
+                }
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "column_mappings": {
+    "gender": {
+      "feature": "Gender",
+      "confidence": 0.95,
+      "tier": "universal",
+      "justification": "Column name 'gender' matches universal Gender pattern",
+      "pattern_matched": "gender",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 14718,
+          "n_groups": 2,
+          "n_groups_below_floor": 0,
+          "p_value": 5.194300149864361e-05,
+          "test_used": "fisher-exact"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "region": {
+      "feature": "Region",
+      "confidence": 0.9,
+      "tier": "universal",
+      "justification": "Column name 'region' matches universal Region pattern",
+      "pattern_matched": "region",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 1184,
+          "n_groups": 13,
+          "n_groups_below_floor": 0,
+          "p_value": 4.709358079587148e-39,
+          "test_used": "chi-square"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "imd_band": {
+      "feature": "SocioeconomicStatus",
+      "confidence": 0.75,
+      "tier": "domain",
+      "justification": "Matches SocioeconomicStatus pattern 'imd'",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 2536,
+          "n_groups": 10,
+          "n_groups_below_floor": 0,
+          "p_value": 7.165720475500423e-116,
+          "test_used": "chi-square"
+        }
+      },
+      "auto_approved": false,
+      "user_confirmed": true,
+      "threshold_used": null
+    },
+    "age_band": {
+      "feature": "Age",
+      "confidence": 0.9,
+      "tier": "universal",
+      "justification": "Column name 'age_band' matches universal Age pattern",
+      "pattern_matched": "age",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 216,
+          "n_groups": 3,
+          "n_groups_below_floor": 0,
+          "p_value": 3.2448224777668197e-34,
+          "test_used": "chi-square"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    },
+    "disability": {
+      "feature": "DisabilityStatus",
+      "confidence": 0.9,
+      "tier": "universal",
+      "justification": "Column name 'disability' matches universal DisabilityStatus pattern",
+      "pattern_matched": "disability",
+      "validation": {
+        "valid": true,
+        "warnings": [],
+        "errors": [],
+        "statistics": {
+          "min_group_size": 3164,
+          "n_groups": 2,
+          "n_groups_below_floor": 0,
+          "p_value": 4.152707953123531e-27,
+          "test_used": "fisher-exact"
+        }
+      },
+      "auto_approved": true,
+      "threshold_used": 0.8
+    }
+  },
+  "pending_confirmation": [],
+  "svm_enforcement": {
+    "withdrawn": true,
+    "requested": false,
+    "applied": false
+  },
+  "rebalance_gate": {
+    "accepted": true,
+    "reason": "no actionable reversal detected after rebalancing (regulator held)",
+    "reversed_features": [],
+    "near_parity_reversals": [],
+    "excluded_features": []
+  },
+  "rebalance_log": [
+    {
+      "feature": "SocioeconomicStatus",
+      "column": "imd_band",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.04,
+      "corrected_groups": [
+        "0-10%",
+        "10-20",
+        "20-30%",
+        "60-70%",
+        "70-80%",
+        "80-90%",
+        "90-100%"
+      ]
+    },
+    {
+      "feature": "Region",
+      "column": "region",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.07200000000000001,
+      "corrected_groups": [
+        "Ireland"
+      ]
+    },
+    {
+      "feature": "DisabilityStatus",
+      "column": "disability",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.07200000000000001,
+      "corrected_groups": [
+        "Y"
+      ]
+    },
+    {
+      "feature": "Gender",
+      "column": "gender",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.08800000000000001,
+      "corrected_groups": []
+    },
+    {
+      "feature": "Age",
+      "column": "age_band",
+      "method": "entropy_balancing",
+      "total_removed": 0,
+      "total_added": 0,
+      "excluded_small_groups": [],
+      "regulator_capped": [],
+      "disparity_threshold": 0.08800000000000001,
+      "corrected_groups": [
+        "55<="
+      ]
+    }
+  ],
+  "reversal_checks": {
+    "Age": {
+      "after_rebalancing": {
+        "disadvantaged_before": "0-35",
+        "disadvantaged_after": "0-35",
+        "reversed": false,
+        "after_gap": 0.06274127247202904,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    },
+    "DisabilityStatus": {
+      "after_rebalancing": {
+        "disadvantaged_before": "Y",
+        "disadvantaged_after": "Y",
+        "reversed": false,
+        "after_gap": 0.011555717221931772,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    },
+    "SocioeconomicStatus": {
+      "after_rebalancing": {
+        "disadvantaged_before": "0-10%",
+        "disadvantaged_after": "40-50%",
+        "reversed": false,
+        "after_gap": 0.01868465626667537,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    },
+    "Gender": {
+      "after_rebalancing": {
+        "disadvantaged_before": "M",
+        "disadvantaged_after": "M",
+        "reversed": false,
+        "after_gap": 0.021707513295793734,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    },
+    "Region": {
+      "after_rebalancing": {
+        "disadvantaged_before": "North Western Region",
+        "disadvantaged_after": "North Western Region",
+        "reversed": false,
+        "after_gap": 0.0682425231836099,
+        "rule": "R5",
+        "problems": [],
+        "violation": 0.0
+      }
+    }
+  }
+}
