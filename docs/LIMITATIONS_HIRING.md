@@ -1,6 +1,4 @@
-# BiasClean — User Guide (Hiring Domain)
-
-> **Note:** This guide describes v3.10.10 and has not yet been updated for the current release. In the current version the outcome column must be named (it is not auto-detected), Audit-First is the recommended mode, the SVM step has been removed, and `corrected_dataset.csv` keeps every row and adds a `sample_weight` column when a correction is made. See README.md for current instructions.
+# BiasClean — Limitations Note (Hiring Domain)
 
 **One-page scope statement, to be read alongside `DISCLAIMER.md`.**
 
