@@ -1,62 +1,91 @@
 # BiasClean — User Guide (Justice Domain)
 
-> **Note:** This guide describes v3.10.10 and has not yet been updated for the current release. In the current version the outcome column must be named (it is not auto-detected), Audit-First is the recommended mode, the SVM step has been removed, and `corrected_dataset.csv` keeps every row and adds a `sample_weight` column when a correction is made. See README.md for current instructions.
-
-This guide covers running BiasClean's Justice-domain pipeline (v3.10.10) as a non-technical user, on your own dataset, and reading the resulting report. It assumes no coding background.
+This guide covers running BiasClean v3.11.12 on a criminal-justice dataset (arrests, recidivism, sentencing, and similar) and reading the results. It assumes no coding background. The worked example throughout is a real run on the COMPAS dataset included in the repository.
 
 ## What this tool does
 
-BiasClean audits a criminal-justice dataset (arrests, citations, recidivism, sentencing, etc.) for disparities in outcome rates across groups defined by protected attributes — Ethnicity, Gender, Age, Region — and, where the disparity is real and correctable, produces a rebalanced version of the dataset alongside a full record of what changed and why.
+BiasClean checks whether an outcome (for example, reoffending) occurs at different rates across groups defined by protected attributes: Ethnicity, Socioeconomic status, Region, Age, Migration status, Disability status, and Gender. It then does one of three things:
 
-It does **not** decide whether a disparity is discrimination, does **not** certify legal compliance, and does **not** replace a human reviewer's judgment. See `LIMITATIONS_JUSTICE.md` for the full scope of what this tool is (and isn't) for.
+- **Corrects** the gap, when the evidence warrants it and a correction can stay within its limits. Every row is kept; the correction is a weight on each row, stored in a `sample_weight` column.
+- **Declines** to correct, when the gap is too small to be distinguished from chance or no correction can stay within its limits. Your data are left unchanged, and the report says why.
+- **Blocks** the run (Red), when the data fail a quality check (for example, fewer than 500 rows) or the gap is so large that a person should judge it first.
+
+A decline or a block is not a verdict of "no bias". It means the decision passes to you or to someone responsible for the data.
+
+BiasClean does **not** decide whether a gap is discrimination, does **not** certify legal compliance, and does **not** replace a human reviewer. See `LIMITATIONS_JUSTICE.md` for its scope.
 
 ## Running it
 
-Two ways to run BiasClean, both equivalent:
-
-### Option A — Docker (recommended, no local Python setup needed)
+### Option A — Docker (no local Python setup needed)
 
 ```bash
-docker build -t biasclean:3.10.10 .
-docker run -it \
-  -v "/path/to/your/data:/app/Justice_Real Datasets" \
-  -v "/path/to/your/output:/app/biasclean_results" \
-  biasclean:3.10.10
+docker build -t biasclean:3.11.12 .
+docker run -it --rm \
+  -v "/path/to/your/data:/app/data" \
+  -v "/path/to/output/biasclean_results:/app/biasclean_results" \
+  biasclean:3.11.12
 ```
 
-See `docs/DOCKER_SETUP.md` for full setup details, including memory allocation guidance for large files.
+Inside the container, your file's path starts with `data/`, for example `data/my_file.csv`.
 
-### Option B — Native Python (venv)
+### Option B — Native Python
+
+From the repository folder, with the project's virtual environment active:
 
 ```bash
-source venv/bin/activate
 python3 biasclean_v3_5_1_terminal.py
 ```
 
-Both produce identical results — Docker is recommended because it avoids any local dependency setup entirely.
+Results are written to a `biasclean_results/` folder inside the folder you run from.
 
-## Walking through a run
+## Answering the questions
 
-The pipeline asks you a short series of questions. For a first run, the safe default is almost always to just press Enter and accept the suggestion:
+The program asks the questions below, in this order. The COMPAS answers are shown in brackets.
 
-1. **Data source** — choose "Upload your own CSV file" and give the path.
-2. **Target column** — press Enter to let auto-detection find the outcome column (e.g. `arrest_made`, `citation_issued`, `recidivism`). Only type a column name yourself if you know exactly which outcome you want audited and auto-detection might guess differently (e.g. a dataset with several plausible outcome columns).
-3. **Auto-approval threshold** — press Enter for the default (80%). This controls how confident the pipeline must be before automatically using a column as a protected attribute.
-4. **Domain** — choose Justice (option 1).
-5. **Mode** — choose Legacy (option 2) for a straightforward audit-and-correct run. Audit-First runs a pre-mitigation safety check first; Audit-Only diagnoses without correcting anything.
-6. **SVM fairness enforcement** — leave this at the default (N/disabled) unless you specifically want the additional model-level fairness step. It adds meaningful runtime and, for very large datasets, meaningful memory use.
+1. **Data source** — type `1` (upload your own CSV file), then the path to the file (`data/real_datasets/Justice_Real Datasets/compas_dataset.csv`). Options 2 to 8 generate small sample datasets for practice.
+2. **Target column** — required. BiasClean lists every column with a number and does not guess which one is the outcome: only you know what your data record. Type the number or the exact name of the outcome column (`25`, which is `is_recid`).
+3. **Auto-approval threshold** — press Enter to keep 0.80. A column is used as a protected attribute automatically only if BiasClean is at least this confident that it is one.
+4. **Domain** — type `1` for Justice. The domain sets how much each protected attribute counts in the overall score.
+5. **Confirm domain-specific matches** — asked only if some column matches a Justice keyword but no general one. Answer `y` only if the column really records that protected attribute; otherwise press Enter (no). (COMPAS: not asked.)
+6. **Mode** — type `1` for Audit-First, the recommended mode. Audit-Only (`3`) measures without correcting. Legacy (`2`) is the older behavior and is kept for comparison only.
+7. **Predictors for the accuracy check** — BiasClean measures what the correction costs in accuracy with a simple reference model. Type the numbers, separated by commas, of columns that were known **before** the outcome happened (`1,3,4,5,6,7,8`: prior counts, charge degree, and days between arrest and screening). Never choose another outcome column or anything recorded afterwards: in COMPAS, `is_violent_recid` and `two_year_recid` are offered but are outcomes themselves, and would make the accuracy look better than it is. Press Enter to skip the accuracy check.
+
+The program then runs without further questions.
+
+## What happens during the run
+
+- **Mapping.** BiasClean matches columns to protected attributes (COMPAS: `race` → Ethnicity, `age` → Age, `sex` → Gender) and lists every column it skipped.
+- **Audit.** It measures each attribute's gap, tests whether the gap is larger than chance, combines the gaps into an overall bias score, and shows a traffic light: Green (proceed), Yellow (review required, correction allowed), or Red (blocked). COMPAS: Yellow, score 0.080, six groups flagged for individual review.
+- **Decision and correction.** If at least one attribute has a significant gap and the score exceeds 0.05, BiasClean corrects all selected attributes together, without moving any group it was not asked to help past the overall rate. Otherwise it declines. COMPAS: corrected, score 0.0797 → 0.0303, all 7,214 rows kept.
 
 ## Reading the results
 
-Every run produces three files in `biasclean_results/`:
+Four files are written to `biasclean_results/`:
 
-- **`report.pdf`** — start here. A plain-language summary (bias score, what changed, why) followed by a technical detail section for anyone who wants the full statistics.
-- **`corrected_dataset.csv`** — the rebalanced dataset, if any correction was applied.
-- **`audit_trail.json`** — every number behind the report, in machine-readable form, for reproducibility or further analysis.
-- **`run_<timestamp>.log`** — a full timestamped log of everything the pipeline did during that run, for troubleshooting.
+- **`report.pdf`** — start here.
+- **`corrected_dataset.csv`** — your data with every row, plus a `sample_weight` column when a correction was made. Use that column as the sample weight when training a model. If BiasClean declined, this file is your data unchanged, with no weight column. If the run was blocked (Red) or Audit-Only, it is not written.
+- **`audit_trail.json`** — every number behind the report, for reproducibility or further analysis.
+- **`run_<date>_<time>.log`** — a timestamped record of the run, for troubleshooting.
 
-The report's headline number is the **bias score** (0 = no gap, lower is better) shown before and after correction. A "Mapping ties detected" or "Fairness Regulator Flag" box, if present, is not an error — it's the pipeline telling you something worth a second look before you rely on the result. Read those boxes; they exist specifically so you don't have to dig through the technical detail to know when extra care is warranted.
+### The report, page by page
+
+1. **Summary** — the verdict in one line (COMPAS: "Review Needed") and the headline figures: overall bias score before and after (0 = no gap; it compares results within this dataset only), records before and after, and the accuracy (AUC) of the reference model before and after, with the interval of the difference. COMPAS: AUC 0.705 → 0.705, difference −0.002 to +0.002, no measurable accuracy cost.
+2. **What we found, in plain terms** — for each attribute, the highest and lowest group rates before and after. COMPAS: Ethnicity's gap narrowed from 17.2 to 1.0 percentage points, Age's from 23.5 to 8.1; Gender's barely moved (12.5 to 12.3), because both Gender groups already lay within Gender's threshold of the overall rate, which is the widest of the three because Gender carries the lowest weight in the Justice domain.
+3. **Groups not corrected, and why** — groups already within their threshold, and groups too small to correct (10 to 49 rows are measured but never corrected; under 10 rows are only named). COMPAS: Asian (32 rows) and Native American (18 rows).
+4. **How each disparity was measured** — each attribute's disparity before and after, with 95% intervals.
+5. **What the correction cost in accuracy** — the reference model's AUC and, for each group of 50 or more rows, its true-positive and false-positive rates before and after.
+6. **Charts** — outcome rates by group, improvement by attribute, and record counts.
+7. **Mapping ties detected** — shown when more than one column matched the same attribute or the outcome. COMPAS: `age` and `age_cat` both matched Age (`age` was used), and `is_recid`, `is_violent_recid`, and `two_year_recid` all matched the outcome (only the one you chose was used). Check that the right columns were used.
+8. **Next steps** and **Technical Detail** — mappings, weights, statistical tests, and data integrity, for an expert reviewer.
+
+## When to take extra care
+
+- **Yellow or Red.** Yellow means a person should review the result before the data or a model built on it is used. Red means nothing was corrected; read the reason in the report.
+- **A decline.** The gap may still matter. The report gives the measured disparity and the reason; the decision is yours.
+- **Groups not corrected.** Small groups are reported, not dropped. Look at them individually.
+- **Mapping ties and outcome choice.** Which column is the outcome, and which value counts as 1, can change whether BiasClean corrects at all. State which outcome is favorable before you run.
+- **The weights are a UK default.** The domain weights come from UK evidence; on data from elsewhere, treat the overall score as a considered default, not a finding.
 
 ## Getting help
 
-For anything this guide doesn't cover, the technical detail section of `report.pdf` and `audit_trail.json` together contain the full picture of what the pipeline did. `docs/CHANGELOG.md` documents every version's behavior in detail.
+`report.pdf` and `audit_trail.json` together hold the full record of the run. `README.md` gives the current installation steps, and `docs/CHANGELOG.md` documents each version's behavior.
