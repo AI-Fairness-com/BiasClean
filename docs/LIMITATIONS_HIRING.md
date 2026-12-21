@@ -6,14 +6,14 @@
 
 A screening tool. It flags statistically measurable disparities in outcome rates between
 groups in a hiring dataset, and offers one specific, transparent, auditable way of
-narrowing them (weight-prioritized rebalancing, with an optional additional SVM
-fairness-enforcement stage). Every number it produces is reproducible and inspectable in
+narrowing them: a weight on each row, with every row kept, applied only when the evidence
+warrants it and the correction can stay within its bounds; otherwise it declines or blocks
+the run and says why. Every number it produces is reproducible and inspectable in
 `audit_trail.json`.
 
-This domain's protected-attribute ontology currently recognizes:
-
-- Ethnicity
-- Gender
+BiasClean recognizes the same seven protected attributes in every domain. In the Hiring domain they count
+toward the overall score with these weights (v2.0 Methodology Appendix): Ethnicity 0.25, Gender 0.20, Socioeconomic status 0.15, Disability status 0.15, Region 0.10, Age 0.10, Migration status 0.05.
+Some further column names for Disability status, Migration status, and Region are recognized in this domain only, after the user confirms them.
 
 ## What it is not
 
@@ -29,7 +29,7 @@ This domain's protected-attribute ontology currently recognizes:
   answer the other three.
 - **Not validated beyond what's been tested.** The Hiring-domain pipeline has been
   validated against real, publicly sourced data:
-  - **OpenIntro Resume Callback Study** — target column `received_callback`, 4,870 → 4,870 rows
+  - **OpenIntro Resume Callback Study** — target column `received_callback`, 4,870 rows; v3.11.12 Audit-First: declined
   Results on a dataset with materially different characteristics — a different outcome type, a
   different set of protected attributes, extreme class imbalance beyond what's been seen, or
   data quality issues not resembling either validation dataset — have not been specifically
@@ -42,21 +42,26 @@ This domain's protected-attribute ontology currently recognizes:
 
 It means: given the protected attributes BiasClean was able to map with sufficient confidence
 and sample size, the measured statistical gap in outcome rate either did not clear this domain's
-significance threshold, or was narrowed by rebalancing to within that threshold. It does not
+significance threshold, or was narrowed by the correction to within that threshold. A decline is not such a result:
+the measured gap is still reported, and the decision passes to a person. It does not
 mean the dataset or downstream model is fair in any broader sense, nor that no disparity exists
 on a dimension the pipeline didn't measure (an unmapped column, an intersectional effect across
 two protected attributes at once, or a protected attribute not present in the dataset at all).
 
-## Known operating constraints (Hiring domain, as of v3.10.10)
+## Known operating constraints (Hiring domain, as of v3.11.12)
 
-- SVM fairness enforcement (fair_reduction / ExponentiatedGradient) has an inherent, unseeded stochastic training step; native-vs-Docker or run-to-run variance is architecturally possible on any dataset where SVM is accepted. A real divergence was observed early in Phase 5 on this dataset and traced to BLAS-backend differences; a full Docker re-validation under the current pinned dependency set (v3.10.10) found the variance no longer reproduces, but this remains a known characteristic of the method rather than a guarantee of future determinism.
+- It cannot tell a legitimate pattern from a bias: a gap that another attribute legitimately
+  explains is corrected like any other.
+- Its bound on group rates holds in the weighted data. It does not carry over to a model's
+  predictions, so check any model trained on the corrected data separately.
+- Which outcome is recorded as 1 can change whether it corrects at all. State which outcome is
+  favorable before running.
+- The domain weights are a UK default (v2.0 Methodology Appendix). On data from elsewhere, read
+  the overall score, and through it the decision to correct, as a considered default, not a finding.
+- Each feature's disparity is capped at 1 before weighting, so Migration status, weighted 0.05 in this
+  domain, cannot pass the 0.05 gate on its own, however large its gap.
+- It takes a binary outcome. Groups of 10 to 49 rows are measured but not corrected; groups under
+  10 rows are only named.
 - Only one dataset (a hiring-callback audit study) has been validated for this domain. Other Hiring use cases — resume screening at scale, promotion decisions, performance-review scoring — have not been specifically tested.
-- SVM fairness enforcement (fair_reduction / ExponentiatedGradient) has an inherent, unseeded
-  stochastic training step at the library level; the pipeline's own validation gate
-  independently accepts or rejects each SVM-stage result before it can become the delivered
-  output, so a non-deterministic training run cannot silently degrade the final result — but
-  minor run-to-run variance in the *accepted* case remains architecturally possible.
-- Auto-detection of the target/outcome column has been removed pipeline-wide as of v3.10.1; the
-  target column must now be specified explicitly.
 
 For the underlying legal and ethical framing this note sits inside, see `DISCLAIMER.md`.
