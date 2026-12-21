@@ -181,7 +181,6 @@ Each test checks one written rule of the behaviour specification and was shown t
 |---|---|
 | [BiasClean_Methodology.md](BiasClean_Methodology.md) | Method, safeguards, weighting framework and references |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Version history |
-| [docs/DOCKER_SETUP.md](docs/DOCKER_SETUP.md) | Docker set-up |
 | [DISCLAIMER.md](DISCLAIMER.md) | Legal and ethical disclaimer |
 | `docs/USER_GUIDE_*.md`, `docs/LIMITATIONS_*.md` | Per-domain guides and limitations |
 
