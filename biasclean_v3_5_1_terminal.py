@@ -26,10 +26,29 @@ Features:
 - Stage-wise monitoring and attribution
 - Human-in-the-loop decision support
 
-Version: 3.11.12
+Version: 3.11.13
 License: Open Source
 Author: Hamid Tavakoli
-Date: January 2026 (first release); version 3.11.12: 17 December 2026
+Date: January 2026 (first release); version 3.11.13: 21 December 2026
+
+Changelog (3.11.12 -> 3.11.13): R27, NO DEPLOYMENT VERDICT; R28, FILES
+DESCRIBED AS WRITTEN (D21). The console and report.pdf showed "DEPLOY" and
+"Recommended: Yes" beside a Yellow "REVIEW REQUIRED": the audit's proceed
+flag, which only lets the run go on to the correction step, was copied
+into deployment_decision.recommended, beside a score (90/60/20), confidence
+and risk level set by the traffic-light colour, not measured. R27: the
+console and report.pdf state the outcome (corrected, declined or blocked;
+audit only in Audit-Only mode) beside the traffic light and its reasons,
+with no deployment verdict; audit_trail.json drops deployment_decision
+(audit holds the decision); the unused generate_governance_report is
+removed. R28: one list of the files the run wrote, the run log included,
+each described as written (corrected_dataset.csv: the original rows plus
+sample_weight, resampled rows under a legacy method, or an unchanged copy
+of the input); the SVM-era lines "BiasClean-only mitigation" (printed
+after a decline too) and "Using rebalanced predictions directly" give way
+to one line naming the data delivered. Phase 9 prints its heading. Tests R27a-c,
+R28a-b and P9a. Batch: scores, decisions and corrected files unchanged;
+audit_trail.json loses deployment_decision.
 
 Changelog (3.11.11 -> 3.11.12): R26, TIED LOWEST GROUPS ARE NAMED BY RULE
 (D20). The reversal check (R5) named the lowest group after correction
@@ -2204,7 +2223,7 @@ Changelog (3.1.0 -> 3.1.1):
   outcome_pattern at all -- auto-detect will now raise a clear error
   and ask for a manual target instead of silently picking a split flag.
 """
-__version__ = "3.11.12"
+__version__ = "3.11.13"
 
 # ============================================================================
 
@@ -6548,8 +6567,6 @@ class ReportGenerator:
         validation = results.get("validation", {})
         mappings = results.get("mappings", {})
         domain_weights = self.config.get("weights", {})
-        deployment_info = results.get('deployment_info', {})
-        deployment_decision = deployment_info.get('deployment_decision', {}) if deployment_info else {}
         audit = results.get('v3_audit') or results.get('audit') or {}
         rec = audit.get('recommendation', {})
         domain_label = self.config["report_labels"]["domain"]
@@ -7007,34 +7024,17 @@ class ReportGenerator:
                                       f"<td class=\"{'success' if imp > 0 else 'error'}\">{imp:+.1f}%</td></tr>")
 
         integrity = validation.get("data_integrity", {})
-        deploy_reasons = "".join(f"<li>{r}</li>" for r in deployment_decision.get("reasons", []))
-        deploy_warnings = "".join(f"<li>{w}</li>" for w in deployment_decision.get("warnings", []))
-
-        # v3.6.1 FIX: built as a plain string here (not inline in the big
-        # f-string below) specifically to avoid nesting double-quoted
-        # literals inside an f-string that's itself delimited with """ --
-        # see changelog for the syntax trap that caused. When
-        # deployment_decision is empty (e.g. Legacy mode, which never runs
-        # Phase 3.5's pre-mitigation audit), this now says so explicitly
-        # instead of letting every deployment_decision.get(key, default)
-        # fall back silently and render as if it were a real result.
-        if deployment_decision:
-            deployment_section_html = (
-                f"<p><strong>Recommended:</strong> {'Yes' if deployment_decision.get('recommended') else 'No'} &nbsp;"
-                f"<strong>Score:</strong> {deployment_decision.get('score', 0)}/100 &nbsp;"
-                f"<strong>Confidence:</strong> {deployment_decision.get('confidence', 'low').upper()} &nbsp;"
-                f"<strong>Risk level:</strong> {deployment_decision.get('risk_factors', {}).get('risk_level', 'unknown').upper()}</p>"
-                + (f"<p><strong>Reasons:</strong></p><ul>{deploy_reasons}</ul>" if deploy_reasons else "")
-                + (f"<p><strong>Warnings:</strong></p><ul>{deploy_warnings}</ul>" if deploy_warnings else "")
-            )
-        else:
-            deployment_section_html = (
-                "<p class='muted'>Not computed in this run -- deployment scoring only runs in "
-                "Audit-First or Audit-Only mode (Phase 3.5 pre-mitigation audit). This run used a "
-                "mode that skips that audit, so no score, confidence, or risk level was ever "
-                "calculated. This is NOT a score of zero or failing -- treat it as not applicable, "
-                "not as a result.</p>"
-            )
+        # v3.11.13 (R27): the outcome of this run, beside the traffic light
+        # and its reasons. No deployment verdict: the audit's proceed flag
+        # only lets the run go on to the correction step.
+        outcome_reasons = "".join(f"<li>{r}</li>" for r in rec.get("rationale", []) if r)
+        outcome_section_html = (
+            f"<p><strong>Outcome:</strong> {results.get('outcome', 'not recorded')}"
+            + (f" &nbsp;<strong>Traffic light:</strong> {rec.get('traffic_light')} ({rec.get('action')})" if rec else "")
+            + "</p>"
+            + (f"<p><strong>Reasons:</strong></p><ul>{outcome_reasons}</ul>" if outcome_reasons else "")
+            + "<p>The decision to use this data, or a model trained on it, rests with a person.</p>"
+        )
 
         feature_interactions = results.get("feature_interactions", {})
 
@@ -7127,8 +7127,8 @@ class ReportGenerator:
         <div class="tech-header">Technical Detail (for expert / escalation review)</div>
 
         <div class="section">
-            <h3>Deployment Decision</h3>
-            {deployment_section_html}
+            <h3>Outcome</h3>
+            {outcome_section_html}
         </div>
 
         <div class="section">
@@ -7223,8 +7223,6 @@ class ReportGenerator:
 
         diagnostics = results.get("diagnostics", {})
         validation = results.get("validation", {})
-        deployment_info = results.get("deployment_info", {})
-        deployment_decision = deployment_info.get('deployment_decision', {}) if deployment_info else {}
 
         # v2.7 Enhanced data
         monitoring = results.get("monitoring", {})
@@ -7255,30 +7253,20 @@ class ReportGenerator:
             logger.info(f"Accuracy (AUC):         not measured -- {utility.get('reason') or 'no predictors chosen'}")
         logger.info(f"Significant Biases:     {diagnostics.get('significant_bias_count', 0)}")
 
-        # v2.7: Deployment Decision
-        if deployment_decision:
-            logger.info("\n🎯 DEPLOYMENT DECISION (v2.7)")
-            logger.info("-"*80)
-            recommendation = deployment_decision.get("recommended", False)
-            score = deployment_decision.get("score", 0)
-            confidence = deployment_decision.get("confidence", "low")
-
-            status_icon = "✅" if recommendation else "❌"
-            logger.info(f"{status_icon} Recommendation:    {'DEPLOY' if recommendation else 'DO NOT DEPLOY'}")
-            logger.info(f"  Score:              {score}/100")
-            logger.info(f"  Confidence:         {confidence.upper()}")
-
-            reasons = deployment_decision.get("reasons", [])
+        # v3.11.13 (R27): the outcome of this run, beside the traffic light
+        # and its reasons; no deployment verdict.
+        rec = (results.get("v3_audit") or {}).get("recommendation") or {}
+        logger.info("\n🎯 OUTCOME")
+        logger.info("-"*80)
+        logger.info(f"Outcome: {results.get('outcome', 'not recorded')}")
+        if rec:
+            logger.info(f"Traffic light: {rec.get('traffic_light')} ({rec.get('action')})")
+            reasons = [r for r in rec.get("rationale", []) if r]
             if reasons:
-                logger.info(f"  Reasons:")
-                for reason in reasons[:3]:  # Show top 3 reasons
+                logger.info("  Reasons:")
+                for reason in reasons[:3]:
                     logger.info(f"    • {reason}")
-
-            warnings = deployment_decision.get("warnings", [])
-            if warnings:
-                logger.info(f"  Warnings:")
-                for warning in warnings[:3]:  # Show top 3 warnings
-                    logger.warning(f"    ⚠️  {warning}")
+        logger.info("  The decision to use this data, or a model trained on it, rests with a person.")
 
         # Data Integrity
         integrity = validation.get("data_integrity", {})
@@ -7369,14 +7357,8 @@ class ReportGenerator:
             icon = "🏆" if tier == "universal" else "🎯" if tier == "domain" else "📝"
             logger.info(f"  {icon} {tier.title():15}  {count}")
 
-        # Output files summary -- v3.1 consolidation: exactly 3 files
-        # now (report.pdf + corrected_dataset.csv + audit_trail.json),
-        # replacing the earlier spread of 11+ separate files.
-        logger.info(f"\n💾 OUTPUT FILES")
-        logger.info("-"*80)
-        logger.info("  • biasclean_results/report.pdf            - Summary (plain-language) + Technical Detail (expert)")
-        logger.info("  • biasclean_results/corrected_dataset.csv - Rebalanced dataset")
-        logger.info("  • biasclean_results/audit_trail.json      - Full machine-readable numbers for reproducibility/compliance")
+        # v3.11.13 (R28): the output files are listed once, at the end of
+        # the run, by UniversalBiasClean._log_output_files.
 
         logger.info(f"\n" + "="*80)
         logger.info("PIPELINE COMPLETE")
@@ -7740,6 +7722,24 @@ class UniversalBiasClean:
         logger.info(f"BIASCLEAN v{__version__} - {self.mode.upper()} MODE")
         logger.info(f"{'='*80}")
 
+    def _log_output_files(self, report_path: str):
+        """v3.11.13 (R28): the one list of the files this run wrote, each
+        described as written."""
+        logger.info("   OUTPUT FILES (biasclean_results/):")
+        logger.info(f"   • {os.path.basename(report_path):<24} - open this first (Summary + Technical Detail)")
+        if self.corrected_df is not None:
+            if WEIGHT_COLUMN in self.corrected_df.columns:
+                what = "original rows plus sample_weight (use it as the sample weight when training)"
+            elif (self.results or {}).get("outcome") == "corrected":
+                what = "resampled rows (legacy method)"
+            else:
+                what = "unchanged copy of the input (no correction applied)"
+            logger.info(f"   • {'corrected_dataset.csv':<24} - {what}")
+        logger.info(f"   • {'audit_trail.json':<24} - full machine-readable numbers")
+        log_path = getattr(self, "_log_file_path", None)
+        if log_path:
+            logger.info(f"   • {os.path.basename(log_path):<24} - this run's full console log")
+
     def _compile_audit_only_results(self, audit_results: dict, target: str,
                                      feature_map: Optional[dict] = None) -> dict:
         """Compile results when audit blocks (RED) or audit-only mode, AND
@@ -7811,7 +7811,9 @@ class UniversalBiasClean:
             # already correctly builds for audit_trail.json, just scoped to
             # the one field _detect_mapping_conflicts actually reads).
             "features": {feature: {"column": col} for feature, col in feature_map.items()},
-            "deployment_info": {"deployment_decision": audit_results.get("recommendation", {})},
+            # v3.11.13 (R27): blocked (Red), or Audit-Only mode
+            "outcome": ("blocked" if not audit_results.get("recommendation", {}).get("proceed")
+                        else "audit only (no correction attempted)"),
             "group_rates_final": {},
             # v3.11.0 (R8): every group listed, none corrected
             "group_tables": self._build_group_tables(feature_map, target, None, None),
@@ -7844,8 +7846,7 @@ class UniversalBiasClean:
         logger.info(f"{'='*80}")
         logger.info(f"   Results saved to: biasclean_results/")
         logger.info(f"   Audit: {audit_results.get('recommendation', {}).get('traffic_light', 'N/A')}")
-        logger.info(f"   • {os.path.basename(report_path):<24} - explains why mitigation didn't run")
-        logger.info(f"   • audit_trail.json       - full machine-readable numbers")
+        self._log_output_files(report_path)  # v3.11.13 (R28)
         logger.info(f"   (no corrected_dataset.csv -- no mitigation was performed on this data)")
         logger.info(f"{'='*80}\n")
 
@@ -8613,7 +8614,10 @@ class UniversalBiasClean:
                                    f"The classifier evidence is the utility block (R11).")
                 svm_validation = {
                     'svm_applied': False,
-                    'reason': 'Using rebalanced predictions directly',
+                    # v3.11.13 (R28): the data delivered
+                    'reason': ('Corrected data delivered: the original rows plus sample_weight'
+                               if WEIGHT_COLUMN in self.corrected_df.columns
+                               else 'Corrected data delivered: resampled rows (legacy method)'),
                     'post_svm_bias_score': self.engine.score(self.corrected_df, final_target)
                 }
                 # Use rebalanced data as final output (no SVM corruption)
@@ -8871,13 +8875,10 @@ class UniversalBiasClean:
 
             logger.info(f"   Results compiled successfully")
 
-            # FIXED: Check if svm_validation exists and if SVM was applied
-            if svm_validation.get('svm_applied', False):
-                logger.info(f"   • SVM fairness enforcement included")
-            else:
-                logger.info(f"   • BiasClean-only mitigation")
-                if svm_validation.get('reason'):
-                    logger.info(f"   • Reason: {svm_validation['reason']}")
+            # v3.11.13 (R28): the SVM stage is withdrawn (R9); one line says
+            # what was delivered, or why nothing was corrected
+            if svm_validation.get('reason'):
+                logger.info(f"   • {svm_validation['reason']}")
 
             # ================================================================
             # PHASE 9: SAVE RESULTS (v3.1 consolidated data export)
@@ -8886,6 +8887,9 @@ class UniversalBiasClean:
             # _save_results can fold them into the one audit_trail.json
             # (see UniversalBiasClean._save_results for the rest of the
             # consolidation).
+            logger.info(f"\n{'='*80}")
+            logger.info("PHASE 9: SAVING RESULTS")
+            logger.info(f"{'='*80}")
             self._stage_tracker_summary = stage_tracker.get_summary() if 'stage_tracker' in locals() else {}
             self._sampling_summary = sampling_logger.get_summary() if 'sampling_logger' in locals() else {}
             self._save_results()
@@ -8936,9 +8940,7 @@ class UniversalBiasClean:
             logger.info(f"   Results saved to: biasclean_results/")
             if hasattr(self, 'audit_results'):
                 logger.info(f"   Audit: {self.audit_results['recommendation']['traffic_light']}")
-            logger.info(f"   • {os.path.basename(report_path):<24} - open this first (Summary + Technical Detail)")
-            logger.info(f"   • corrected_dataset.csv  - rebalanced data")
-            logger.info(f"   • audit_trail.json       - full machine-readable numbers")
+            self._log_output_files(report_path)  # v3.11.13 (R28)
             logger.info(f"{'='*80}\n")
 
             return self.results
@@ -9062,6 +9064,10 @@ class UniversalBiasClean:
             "diagnostics": diagnostic_results,
             "validation": validation,
             "svm_validation": svm_validation,
+            # v3.11.13 (R27): corrected if a correction stage ran, as the
+            # validation scripts count it; otherwise declined
+            "outcome": ("corrected" if stage_tracker is not None
+                        and "rebalanced" in getattr(stage_tracker, "stages", {}) else "declined"),
             # v3.2.0: same source as audit_trail.json's rebalance_log /
             # reversal_checks -- carried in `results` too so generate_report
             # can surface a reversal in the plain-language summary, the same
@@ -9120,34 +9126,6 @@ class UniversalBiasClean:
         if hasattr(self, 'audit_results'):
             results['v3_audit'] = self.audit_results
 
-            # Populate deployment_decision from the already-computed
-            # traffic-light recommendation, rather than leaving it
-            # unset -- ReportGenerator reads this to display a
-            # deployment score/confidence, and previously always fell
-            # back to score=0/"NOT RECOMMENDED" regardless of the real
-            # audit outcome because this key was never actually set.
-            # Note: Legacy mode has no traffic-light governance step by
-            # design, so audit_results (and this deployment_info) is
-            # only ever present for audit_first/audit_only runs.
-            rec = self.audit_results.get('recommendation', {})
-            traffic_light = rec.get('traffic_light', '')
-            if 'GREEN' in traffic_light.upper():
-                score, confidence, risk_level = 90, 'high', 'low'
-            elif 'YELLOW' in traffic_light.upper():
-                score, confidence, risk_level = 60, 'medium', 'medium'
-            else:
-                score, confidence, risk_level = 20, 'low', 'high'
-
-            results['deployment_info'] = {
-                'deployment_decision': {
-                    'recommended': rec.get('proceed', False),
-                    'score': score,
-                    'confidence': confidence,
-                    'risk_factors': {'risk_level': risk_level},
-                    'reasons': [r for r in rec.get('rationale', []) if r],
-                    'warnings': [] if rec.get('proceed', False) else [r for r in rec.get('rationale', []) if r]
-                }
-            }
             # Note: the plain-language governance recommendation is now
             # rendered directly inside report.pdf's Summary section
             # (see ReportGenerator.generate_report) instead of a
@@ -9678,7 +9656,6 @@ class UniversalBiasClean:
                 "withdrawn_features": [], "weights_delivered": False},
             # v3.11.0 (R11): what the correction cost in accuracy
             "utility": self.results.get("utility"),
-            "deployment_decision": self.results.get("deployment_info", {}).get("deployment_decision"),
             "features": features_merged,
             "feature_interactions": self.results.get("feature_interactions", {}),
             "stage_bias_scores": self._stage_tracker_summary if hasattr(self, "_stage_tracker_summary") else {},
@@ -9730,60 +9707,6 @@ class UniversalBiasClean:
             logger.info(f"   Results saved to biasclean_results/ (corrected_dataset.csv, audit_trail.json)")
         else:
             logger.info(f"   Results saved to biasclean_results/ (audit_trail.json only -- no mitigation was performed)")
-
-# ============================================================================
-# GOVERNANCE REPORT GENERATOR (v3.0 NEW)
-# ============================================================================
-
-def generate_governance_report(results: dict) -> str:
-    """
-    Non-technical traffic-light report for decision-makers
-    """
-    report = []
-    report.append("="*80)
-    report.append("BIASCLEAN v3.0: GOVERNANCE RECOMMENDATION")
-    report.append("="*80)
-    report.append("")
-
-    # Extract traffic light
-    if "v3_audit" in results:
-        audit = results["v3_audit"]
-        rec = audit["recommendation"]
-
-        report.append(f"DECISION: {rec['traffic_light']}")
-        report.append(f"ACTION: {rec['action']}")
-        report.append("")
-
-        if "🟢" in rec['traffic_light']:
-            report.append("✅ APPROVED FOR DEPLOYMENT")
-            report.append("The bias mitigation is safe and effective.")
-            report.append("No significant harm to subgroups detected.")
-
-        elif "🟡" in rec['traffic_light']:
-            report.append("⚠️  EXPERT REVIEW REQUIRED")
-            report.append("Moderate concerns identified.")
-            report.append("Consult domain experts before deployment.")
-
-        elif "🔴" in rec['traffic_light']:
-            report.append("🛑 DO NOT DEPLOY")
-            report.append("Serious issues detected.")
-            report.append("Address these concerns before proceeding:")
-            for reason in rec['rationale']:
-                if reason:
-                    report.append(f"  • {reason}")
-
-    else:
-        report.append("⚪ LEGACY v2.7 MODE")
-        report.append("Audit-first diagnostics not performed.")
-        report.append("Consider re-running with mode='audit_first'.")
-
-    report.append("")
-    report.append("="*80)
-    report.append("For detailed analysis: biasclean_results/pipeline_summary.json")
-
-    return "\n".join(report)
-
-"""# Part 3"""
 
 # ============================================================================
 # 8. SAMPLE DATASET GENERATOR (For Testing - 7 DOMAINS)

@@ -178,4 +178,4 @@ For academic enquiries, documentation questions, or domain-specific clarificatio
 ---
 
 *Last updated: December 2026*  
-*BiasClean Toolkit v3.11.12*
+*BiasClean Toolkit v3.11.13*
