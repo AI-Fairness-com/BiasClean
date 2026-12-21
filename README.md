@@ -181,6 +181,7 @@ Each test checks one written rule of the behaviour specification and was shown t
 |---|---|
 | [BiasClean_Methodology.md](BiasClean_Methodology.md) | Method, safeguards, weighting framework and references |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | Version history |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | How a change is made, tested and released |
 | [DISCLAIMER.md](DISCLAIMER.md) | Legal and ethical disclaimer |
 | `docs/USER_GUIDE_*.md`, `docs/LIMITATIONS_*.md` | Per-domain guides and limitations |
 
