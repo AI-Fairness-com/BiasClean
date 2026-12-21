@@ -41,6 +41,11 @@ Fields that do not exist in the baseline and that these tests define:
   svm_enforcement = {withdrawn: true, requested, applied: false}   only what ran is reported (R20)
   weights.corrected_features (features with a corrected group), weights.held_features
                                                      "corrected" means a group was corrected (R21)
+  (absent) deployment_decision; "Outcome: corrected | declined | blocked"
+  in the run log and report.pdf                      no deployment verdict (R27)
+  (run log) one list of the files written, run log included,
+  each described as written                          files described as written (R28)
+  (run log) "PHASE 9: SAVING RESULTS"                Phase 9 heading (P9)
 
 R5's positive control (a true crossing must raise a reversal) and R6 (the
 fuse excludes one feature at a time) need a reversal that joint correction
@@ -1581,6 +1586,117 @@ class R26_TiedLowestGroups(unittest.TestCase):
             self.assertEqual(check.get("disadvantaged_after"), "A")
         with self.subTest("tie list holds A only"):
             self.assertEqual(check.get("disadvantaged_after_tied"), ["A"])
+
+
+# ---------------------------------------------------------------------------
+# R27  No deployment verdict; the outcome is stated (D21)
+# R28  Files are described as written (D21)
+# P9   Phase 9 prints its heading
+# ---------------------------------------------------------------------------
+
+def _r27_declined():
+    """No group gap: the run declines."""
+    rng = np.random.RandomState(27)
+    n = 4000
+    x = rng.normal(0, 1, n)
+    return pd.DataFrame({"race": rng.choice(["A", "B"], n), "sex": rng.choice(["M", "F"], n),
+                         "x_score": np.round(x, 3),
+                         "is_recid": binary_outcome(rng, 1 / (1 + np.exp(-1.2 * x)))})
+
+
+def _r27_runs():
+    """Three Audit-First runs: corrected (R9's data), declined (no group gap)
+    and blocked (R9's data cut to 400 rows: fewer than 500, so Red). Run once
+    and shared by R27, R28 and P9."""
+    if not _R27_RUNS:
+        for name, df in (("corrected", R9_SvmStageWithdrawn._data()),
+                         ("declined", _r27_declined()),
+                         ("blocked", R9_SvmStageWithdrawn._data().head(400))):
+            _R27_RUNS[name] = run_pipeline(df, "justice", "is_recid", mode="audit_first",
+                                           utility_predictors=["x_score"])
+    return _R27_RUNS
+
+
+_R27_RUNS = {}
+
+
+def _run_log(run):
+    import glob
+    paths = glob.glob(os.path.join(run.folder, "biasclean_results", "run_*.log"))
+    with open(paths[0], "r", encoding="utf-8") as f:
+        return f.read()
+
+
+class R27_NoDeploymentVerdict(unittest.TestCase):
+    """R27 (approved 21 Dec 2026): the console log and report.pdf give no
+    deployment verdict (no DEPLOY, Recommended, Score .../100, Confidence or
+    Risk level) and audit_trail.json has no deployment_decision; both state
+    the outcome, corrected, declined or blocked, by the rule the validation
+    scripts use (Red: blocked; a correction stage recorded: corrected)."""
+
+    BANNED = ("DEPLOY", "Recommended:", "/100", "Confidence:", "Risk level")
+
+    def test_R27a_no_verdict_in_log_report_or_audit_trail(self):
+        for name, run in _r27_runs().items():
+            for where, text in (("log", _run_log(run)), ("report", run.report_text())):
+                for word in self.BANNED:
+                    with self.subTest(run=name, where=where, word=word):
+                        self.assertNotIn(word, text)
+            with self.subTest(run=name, where="audit_trail"):
+                self.assertNotIn("deployment_decision", run.audit)
+
+    def test_R27b_outcome_stated(self):
+        for name, run in _r27_runs().items():
+            for where, text in (("log", _run_log(run)), ("report", run.report_text())):
+                with self.subTest(run=name, where=where):
+                    self.assertIn("Outcome: " + name, text)
+
+    def test_R27c_runs_give_the_outcomes_named(self):
+        """Control: the three runs come out corrected, declined and blocked by
+        the validation scripts' rule, so R27a-b and R28 test what they claim."""
+        for name, run in _r27_runs().items():
+            red = "RED" in str((run.audit.get("audit") or {}).get("traffic_light", ""))
+            stage = "rebalanced" in (run.audit.get("stage_bias_scores") or {})
+            with self.subTest(run=name):
+                self.assertEqual("blocked" if red else ("corrected" if stage else "declined"), name)
+
+
+class R28_FilesDescribedAsWritten(unittest.TestCase):
+    """R28 (approved 21 Dec 2026): one list of the files the run wrote, the
+    run log included, each described as written; no SVM-era wording."""
+
+    def test_R28a_no_svm_era_wording(self):
+        for name, run in _r27_runs().items():
+            log = _run_log(run)
+            for phrase in ("rebalanced predictions", "Rebalanced dataset", "rebalanced data",
+                           "BiasClean-only mitigation"):
+                with self.subTest(run=name, phrase=phrase):
+                    self.assertNotIn(phrase, log)
+
+    def test_R28b_file_list_matches_files_written(self):
+        import re
+        expected = {"corrected": "original rows plus sample_weight",
+                    "declined": "unchanged copy of the input"}
+        for name, run in _r27_runs().items():
+            log = _run_log(run)
+            with self.subTest(run=name, check="one list"):
+                self.assertEqual(log.count("OUTPUT FILES"), 1)
+            written = sorted(os.listdir(os.path.join(run.folder, "biasclean_results")))
+            listed = re.findall(r"• (\S+)\s+- ", log.split("OUTPUT FILES")[-1])
+            with self.subTest(run=name, check="listed = written"):
+                self.assertEqual(sorted(listed), written)
+            if name in expected:
+                with self.subTest(run=name, check=expected[name]):
+                    self.assertRegex(log, r"corrected_dataset\.csv\s+- " + expected[name])
+
+
+class P9_Phase9Heading(unittest.TestCase):
+    """Phase 9 (saving results) prints its heading, as every other phase does."""
+
+    def test_P9a_heading_printed(self):
+        for name in ("corrected", "declined"):
+            with self.subTest(run=name):
+                self.assertIn("PHASE 9: SAVING RESULTS", _run_log(_r27_runs()[name]))
 
 
 # ---------------------------------------------------------------------------
