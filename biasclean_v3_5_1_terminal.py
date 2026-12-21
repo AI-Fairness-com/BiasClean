@@ -32,7 +32,7 @@ Author: Hamid Tavakoli
 Date: January 2026 (first release); version 3.11.13: 21 December 2026
 
 Changelog (3.11.12 -> 3.11.13): R27, NO DEPLOYMENT VERDICT; R28, FILES
-DESCRIBED AS WRITTEN (D21). The console and report.pdf showed "DEPLOY" and
+DESCRIBED AS WRITTEN (D23). The console and report.pdf showed "DEPLOY" and
 "Recommended: Yes" beside a Yellow "REVIEW REQUIRED": the audit's proceed
 flag, which only lets the run go on to the correction step, was copied
 into deployment_decision.recommended, beside a score (90/60/20), confidence
@@ -51,7 +51,7 @@ R28a-b and P9a. Batch: scores, decisions and corrected files unchanged;
 audit_trail.json loses deployment_decision.
 
 Changelog (3.11.11 -> 3.11.12): R26, TIED LOWEST GROUPS ARE NAMED BY RULE
-(D20). The reversal check (R5) named the lowest group after correction
+(D22). The reversal check (R5) named the lowest group after correction
 with min(), so groups within the solver's precision of each other were
 separated by arithmetic noise. On Communities and Crime in Legacy mode
 three Region groups ended within 2e-8 of each other, and the label read
