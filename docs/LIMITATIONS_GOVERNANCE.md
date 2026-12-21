@@ -32,7 +32,7 @@ Some further column names for Migration status and Region are recognized in this
   - **ACS Public Coverage (Washington, 2018)** — target column `PUBCOV`, 24,312 rows; v3.11.12 Audit-First: corrected
   Results on a dataset with materially different characteristics — a different outcome type, a
   different set of protected attributes, extreme class imbalance beyond what's been seen, or
-  data quality issues not resembling either validation dataset — have not been specifically
+  data quality issues not resembling the validation dataset — have not been specifically
   tested and should be reviewed with proportionally more scrutiny.
 - **Not a claim about causation.** A statistical association between a protected attribute and
   an outcome, however significant, is not itself evidence of *why* that association exists.
