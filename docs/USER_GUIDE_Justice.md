@@ -1,6 +1,6 @@
 # BiasClean — User Guide (Justice Domain)
 
-This guide covers running BiasClean v3.11.12 on a criminal-justice dataset (arrests, recidivism, sentencing, and similar) and reading the results. It assumes no coding background. The worked example throughout is a real run on the COMPAS dataset included in the repository.
+This guide covers running BiasClean v3.11.13 on a criminal-justice dataset (arrests, recidivism, sentencing, and similar) and reading the results. It assumes no coding background. The worked example throughout is a real run on the COMPAS dataset included in the repository.
 
 ## What this tool does
 
@@ -19,11 +19,11 @@ BiasClean does **not** decide whether a gap is discrimination, does **not** cert
 ### Option A — Docker (no local Python setup needed)
 
 ```bash
-docker build -t biasclean:3.11.12 .
+docker build -t biasclean:3.11.13 .
 docker run -it --rm \
   -v "/path/to/your/data:/app/data" \
   -v "/path/to/output/biasclean_results:/app/biasclean_results" \
-  biasclean:3.11.12
+  biasclean:3.11.13
 ```
 
 Inside the container, your file's path starts with `data/`, for example `data/my_file.csv`.

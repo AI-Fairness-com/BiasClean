@@ -1,6 +1,6 @@
 # BiasClean — User Guide (Health Domain)
 
-This guide covers running BiasClean's Health-domain pipeline (v3.11.12) as a
+This guide covers running BiasClean's Health-domain pipeline (v3.11.13) as a
 non-technical user, on your own dataset, and reading the resulting report. It assumes no
 coding background.
 
@@ -31,11 +31,11 @@ Two ways to run BiasClean, both equivalent:
 ### Option A — Docker (recommended, no local Python setup needed)
 
 ```bash
-docker build -t biasclean:3.11.12 .
+docker build -t biasclean:3.11.13 .
 docker run -it --rm \
   -v "/path/to/your/data:/app/data" \
   -v "/path/to/output/biasclean_results:/app/biasclean_results" \
-  biasclean:3.11.12
+  biasclean:3.11.13
 ```
 
 Inside the container, your file's path starts with `data/`, for example `data/my_file.csv`.
