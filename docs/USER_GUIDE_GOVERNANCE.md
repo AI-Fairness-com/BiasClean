@@ -14,14 +14,11 @@ the run (Red) when the data fail a quality check or the gap is too large to corr
 person's judgment. A decline or a block is not a verdict of "no bias": the decision passes to
 you. A full record of what was decided and why is always written.
 
-This domain's ontology currently recognizes:
-
-- Ethnicity (weighted highest in this domain, 0.25)
-- Gender
-- SocioeconomicStatus
-- DisabilityStatus
-- MigrationStatus
-- Age
+BiasClean recognizes the same seven protected attributes in every domain, from common
+column names such as `race`, `sex`, `age`, or `income`. In the Governance domain they count
+toward the overall score with these weights: Ethnicity 0.25, Gender 0.20, Socioeconomic status 0.15, Region 0.15, Migration status 0.10, Disability status 0.10, Age 0.05.
+Some further column names for Migration status and Region are recognized in this domain only;
+you are asked to confirm those (step 5).
 
 It does **not** decide whether a disparity is discrimination, does **not** certify legal
 compliance, and does **not** replace a human reviewer's judgment. See
