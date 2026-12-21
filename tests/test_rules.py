@@ -1522,11 +1522,11 @@ class R25_DeliveryCheck(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# R26  Tied lowest groups after correction are named by rule (D20)
+# R26  Tied lowest groups after correction are named by rule (D22)
 # ---------------------------------------------------------------------------
 
 class R26_TiedLowestGroups(unittest.TestCase):
-    """R26 (D20): groups whose final rate is within 1e-5 (the R4 solver's
+    """R26 (D22): groups whose final rate is within 1e-5 (the R4 solver's
     precision on rates) of the lowest are tied, as in R13. The reversal
     check names the first tied group by name as disadvantaged_after, lists
     all of them in disadvantaged_after_tied, and applies rule (a) if any
@@ -1589,8 +1589,8 @@ class R26_TiedLowestGroups(unittest.TestCase):
 
 
 # ---------------------------------------------------------------------------
-# R27  No deployment verdict; the outcome is stated (D21)
-# R28  Files are described as written (D21)
+# R27  No deployment verdict; the outcome is stated (D23)
+# R28  Files are described as written (D23)
 # P9   Phase 9 prints its heading
 # ---------------------------------------------------------------------------
 
